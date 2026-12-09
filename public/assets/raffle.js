@@ -82,15 +82,19 @@ function renderCampaign() {
   if (title.textContent !== campaign.title) {
     const prefix = 'Sorteio em prol do ';
     if (campaign.title.startsWith(prefix)) {
+      const lead = document.createElement('span');
+      lead.className = 'title-lead';
+      lead.textContent = prefix;
       const emphasis = document.createElement('strong');
       const name = campaign.title.slice(prefix.length);
-      if (name === 'Acamps UMA.58 SEDE') {
+      const suffix = 'UMA.58 SEDE';
+      if (name.endsWith(suffix)) {
         const group = document.createElement('span');
         group.className = 'campaign-group';
-        group.textContent = 'UMA.58 SEDE';
-        emphasis.append('Acamps ', group);
+        group.textContent = suffix;
+        emphasis.append(name.slice(0, -suffix.length), group);
       } else emphasis.textContent = name;
-      title.replaceChildren(prefix, emphasis);
+      title.replaceChildren(lead, emphasis);
     } else title.textContent = campaign.title;
   }
 
@@ -268,6 +272,17 @@ el('new-booking').addEventListener('click', () => {
   el('numbers-title').scrollIntoView();
   grid.querySelector('button:not(:disabled)')?.focus({ preventScroll: true });
 });
+
+if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const reveal = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      entry.target.classList.add('reveal-in');
+      reveal.unobserve(entry.target);
+    }
+  }, { threshold: .19 });
+  for (const item of document.querySelectorAll('[data-reveal]')) reveal.observe(item);
+}
 
 refresh();
 setInterval(() => {

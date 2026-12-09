@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Escolha seus números no sorteio em prol do Acamps UMA.58 SEDE. Dois prêmios, dois ganhadores.">
   <meta property="og:title" content="Sorteio em prol do Acamps UMA.58 SEDE">
-  <meta property="og:description" content="Dois bolos, dois ganhadores. Escolha seus números e apoie o Acamps.">
+  <meta property="og:description" content="Ajude jovens a se inscrever no Acamps e concorra a um dos dois bolos.">
   <meta property="og:image" content="https://rifa-cesta-chocolate-lake.vercel.app/assets/bolos-acamps.webp">
   <meta name="theme-color" content="#000059">
   <title>Sorteio em prol do Acamps UMA.58 SEDE</title>
@@ -27,14 +27,21 @@
   </header>
 
   <main>
-    <div class="wrap">
-      <section class="hero" aria-labelledby="campaign-title">
+    <div class="hero-stage">
+      <section class="hero wrap" aria-labelledby="campaign-title">
         <div class="hero-content">
           <p class="eyebrow" id="draw-label">Sorteio · 24/01/2027</p>
-          <h1 id="campaign-title">Sorteio em prol do <strong>Acamps <span class="campaign-group">UMA.58 SEDE</span></strong></h1>
-          <p class="intro" id="subtitle">Dois prêmios, dois ganhadores. Sua participação ajuda a realizar o Acamps.</p>
+          <h1 id="campaign-title"><span class="title-lead">Sorteio em prol do </span><strong>Acamp's <span class="campaign-group">UMA.58 SEDE</span></strong></h1>
+          <section class="prizes" id="premios" aria-labelledby="prizes-title">
+            <h2 id="prizes-title">Os dois prêmios</h2>
+            <ul class="prize-list">
+              <li><span id="prize-one">Bolo de Ninho com Geleia de Morango</span></li>
+              <li><span id="prize-two">Bolo Matilda</span> <small id="prize-two-note">Aproximadamente 1,8 kg</small></li>
+            </ul>
+          </section>
+          <p class="intro" id="subtitle">Ajude mais jovens a viver o Acamp's. Sua contribuição apoia as inscrições e, como agradecimento, você concorre a um dos dois bolos.</p>
           <div class="hero-actions">
-            <a class="button primary" href="#numeros">Escolher meus números <span aria-hidden="true">↓</span></a>
+            <a class="button primary campaign-cta" href="#numeros">Escolher meus números <span class="cta-arrow" aria-hidden="true">↓</span></a>
             <span class="price" id="hero-price" hidden><strong id="unit-price"></strong> por número</span>
           </div>
         </div>
@@ -44,36 +51,48 @@
         </figure>
       </section>
 
-      <div class="availability" id="availability" hidden>
-        <span class="availability-caption">Disponibilidade do sorteio</span>
-        <div class="availability-content">
+    </div>
+
+    <div class="wrap">
+      <div class="availability" id="availability" data-reveal hidden>
+        <div class="availability-header">
+          <p class="availability-caption">Disponibilidade do sorteio</p>
           <p class="availability-count"><span id="availability-verb">Faltam</span> <strong id="availability-number"></strong> <span id="availability-unit">números</span></p>
-          <div class="availability-track">
-            <progress id="availability-bar" max="1" value="0" aria-label="Números indisponíveis"></progress>
-            <span id="availability-text"></span>
-          </div>
+        </div>
+        <progress id="availability-bar" max="1" value="0" aria-label="Números indisponíveis"></progress>
+        <p class="availability-description" id="availability-text"></p>
+      </div>
+    </div>
+
+    <section class="how" id="como-funciona" aria-labelledby="how-title">
+      <div class="wrap">
+        <h2 id="how-title" data-reveal>Como <strong>participar</strong></h2>
+        <div class="how-grid">
+          <article class="how-card" data-reveal>
+            <span class="step-icon"><i class="icon-ticket" aria-hidden="true"></i></span>
+            <h3>Escolha seus números</h3>
+            <p>Selecione seus favoritos ou deixe a sorte escolher. Depois, informe seu nome e WhatsApp.</p>
+          </article>
+          <article class="how-card" data-reveal>
+            <span class="step-icon"><i class="icon-wallet" aria-hidden="true"></i></span>
+            <h3>Pague por Pix</h3>
+            <p>Ao reservar, você recebe a chave Pix, o valor e o prazo para pagar.</p>
+          </article>
+          <article class="how-card" data-reveal>
+            <span class="step-icon"><i class="icon-check" aria-hidden="true"></i></span>
+            <h3>Aguarde a confirmação</h3>
+            <p>A organização confere o Pix e marca seus números como pagos na grade.</p>
+          </article>
+        </div>
+        <div class="section-action" data-reveal>
+          <a class="button primary campaign-cta" href="#numeros">Escolher meus números <span class="cta-arrow" aria-hidden="true">↓</span></a>
         </div>
       </div>
-
-      <section class="prizes" id="premios" aria-labelledby="prizes-title">
-        <h2 id="prizes-title">Os dois prêmios</h2>
-        <div class="prize-list">
-          <article class="prize-card">
-            <span class="prize-label">1º prêmio</span>
-            <h3 id="prize-one">Bolo Ninho com geleia de morango</h3>
-          </article>
-          <article class="prize-card">
-            <span class="prize-label">2º prêmio</span>
-            <h3 id="prize-two">Bolo Matilda</h3>
-            <p id="prize-two-note">Aproximadamente 1,8 kg</p>
-          </article>
-        </div>
-      </section>
-    </div>
+    </section>
 
     <section class="public-numbers" id="numeros" aria-labelledby="numbers-title">
       <div class="wrap">
-        <div class="section-head">
+        <div class="section-head" data-reveal>
           <div>
             <h2 id="numbers-title">Escolha seus números</h2>
             <p>Toque nos números livres ou deixe a sorte escolher.</p>
@@ -123,14 +142,9 @@
       </div>
     </section>
 
-    <section class="wrap how" id="como-funciona" aria-labelledby="how-title">
-      <h2 id="how-title">Como participar</h2>
-      <div class="how-grid">
-        <div><h3>Escolha seus números</h3><p>Selecione os números livres e informe seu nome e WhatsApp.</p></div>
-        <div><h3>Pague por Pix</h3><p>Use a chave e o valor exibidos ao reservar. Confira o prazo antes de pagar.</p></div>
-        <div><h3>Aguarde a confirmação</h3><p>A organização confere o pagamento e marca seus números como pagos.</p></div>
-      </div>
-    </section>
+    <div class="wrap closing-action" data-reveal>
+      <a class="button primary campaign-cta" href="#numeros">Escolher meus números <span class="cta-arrow" aria-hidden="true">↑</span></a>
+    </div>
   </main>
 
   <div class="mobile-reserve" id="mobile-reserve" hidden>

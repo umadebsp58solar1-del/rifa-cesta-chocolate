@@ -26,7 +26,7 @@ alter table public.raffle_settings
 insert into public.raffle_settings
   (title, subtitle, price_cents, total_numbers, max_per_reservation, hold_minutes, organizer, draw_label)
 values
-  ('Sorteio em prol do Acamps UMA.58 SEDE', 'Dois prêmios, dois ganhadores. Sua participação ajuda a realizar o Acamps.', 1000, 200, 20, 30, 'UMADEB SP • Santana de Parnaíba, Solar 1', '24/01/2027')
+  ('Sorteio em prol do Acamps UMA.58 SEDE', 'Ajude mais jovens a viver o Acamp''s. Sua contribuição apoia as inscrições e, como agradecimento, você concorre a um dos dois bolos.', 1000, 200, 20, 30, 'UMADEB SP • Santana de Parnaíba, Solar 1', '24/01/2027')
 on conflict (id) do nothing;
 
 create table if not exists public.raffle_reservations (
