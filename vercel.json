@@ -4,6 +4,12 @@
   "outputDirectory": "public",
   "redirects": [
     {
+      "source": "/",
+      "has": [{ "type": "host", "value": "rifa-cesta-chocolate-lake.vercel.app" }],
+      "destination": "https://rifa-bolo.vercel.app/",
+      "permanent": false
+    },
+    {
       "source": "/:path*",
       "has": [{ "type": "host", "value": "rifa-cesta-chocolate-lake.vercel.app" }],
       "destination": "https://rifa-bolo.vercel.app/:path*",
