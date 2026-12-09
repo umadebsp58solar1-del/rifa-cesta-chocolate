@@ -21,7 +21,7 @@ function authHeaders(token) {
 }
 
 async function rpc(name, args = {}) {
-  const key = process.env.SUPABASE_SECRET_KEY;
+  const key = process.env.SUPABASE_SECRET_KEY || process.env.RIFA_KEY;
   const headers = { apikey: key, 'Content-Type': 'application/json' };
   if (key?.startsWith('eyJ')) headers.Authorization = `Bearer ${key}`;
   const response = await fetch(`${process.env.SUPABASE_URL}/rest/v1/rpc/${name}`, {

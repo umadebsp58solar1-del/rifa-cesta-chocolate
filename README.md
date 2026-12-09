@@ -22,7 +22,7 @@ A página pública exibe o prêmio e os números livres, reservados e pagos. Em 
 | --- | --- |
 | `SUPABASE_URL` | URL HTTPS do projeto Supabase, sem barra final |
 | `SUPABASE_PUBLISHABLE_KEY` | Chave Publishable ou chave legada anon |
-| `SUPABASE_SECRET_KEY` | Chave Secret ou chave legada service_role |
+| `SUPABASE_SECRET_KEY` | Chave Secret ou chave legada service_role. Se ela já estiver cadastrada como `RIFA_KEY`, esse nome também funciona. |
 | `ADMIN_USER_ID` | Identificador do usuário administrador no Supabase |
 
 Guarde as chaves de ambiente na Vercel, fora do Git. O projeto usa Node.js 24.
