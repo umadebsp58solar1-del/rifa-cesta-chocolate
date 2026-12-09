@@ -27,6 +27,32 @@
         <p class="feedback" id="login-message" role="alert" hidden></p>
         <button type="submit" class="button primary full">Entrar</button>
       </form>
+      <button class="text-button" id="forgot-password" type="button">Esqueci minha senha</button>
+    </section>
+    <section class="panel login" id="recovery" hidden>
+      <h1>Recuperar senha</h1>
+      <p>Use o e-mail da conta administrativa.</p>
+      <form id="recovery-form">
+        <label>E-mail<input type="email" name="email" autocomplete="email" maxlength="254" required></label>
+        <p class="feedback" id="recovery-message" role="status" hidden></p>
+        <button type="submit" class="button primary full">Enviar link de recuperação</button>
+      </form>
+      <button class="text-button" id="paste-recovery-link" type="button">Já tenho um link de recuperação</button>
+      <button class="text-button" id="recovery-back" type="button">Voltar para entrar</button>
+    </section>
+    <section class="panel login" id="password-reset" hidden>
+      <h1>Definir nova senha</h1>
+      <form id="password-form">
+        <label id="recovery-link-label" hidden>Link de recuperação
+          <input type="url" name="link" maxlength="4096" autocomplete="off">
+          <small>Copie o endereço do botão de redefinição do e-mail do Supabase e cole aqui.</small>
+        </label>
+        <label>Nova senha<input type="password" name="password" autocomplete="new-password" minlength="8" maxlength="72" required></label>
+        <label>Confirme a nova senha<input type="password" name="confirmation" autocomplete="new-password" minlength="8" maxlength="72" required></label>
+        <p class="feedback" id="password-message" role="alert" hidden></p>
+        <button type="submit" class="button primary full">Salvar nova senha</button>
+      </form>
+      <button class="text-button" id="password-back" type="button">Voltar para entrar</button>
     </section>
     <section id="dashboard" hidden aria-labelledby="admin-title">
       <div class="admin-heading">

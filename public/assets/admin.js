@@ -175,15 +175,6 @@ el('refresh').addEventListener('click', reload);
 el('previous-page').addEventListener('click', () => { if (!busy) { page--; reload(); } });
 el('next-page').addEventListener('click', () => { if (!busy) { page++; reload(); } });
 
-run(async () => {
-  try {
-    await load();
-  } catch (error) {
-    if (error.status === 401) showLogin();
-    else throw error;
-  }
-});
-
 const settingsForm = el('settings-form');
 const fields = settingsForm.elements;
 const settingsMessage = el('settings-message');
@@ -324,3 +315,107 @@ el('view-reservations').addEventListener('click', () => {
   reload();
 });
 settingsReload.addEventListener('click', loadSettings);
+
+const recovery = el('recovery');
+const recoveryForm = el('recovery-form');
+const passwordPanel = el('password-reset');
+const passwordForm = el('password-form');
+const passwordLinkInput = passwordForm.elements.namedItem('link');
+let recoveryToken;
+
+function showRecovery() {
+  el('session-loading').hidden = true;
+  login.hidden = true;
+  recovery.hidden = false;
+  message(el('recovery-message'));
+  const email = recoveryForm.elements.namedItem('email');
+  email.value = loginForm.elements.namedItem('email').value;
+  email.focus();
+}
+
+function showPasswordReset(token) {
+  recoveryToken = token;
+  el('session-loading').hidden = true;
+  login.hidden = true;
+  recovery.hidden = true;
+  passwordPanel.hidden = false;
+  el('recovery-link-label').hidden = Boolean(token);
+  passwordLinkInput.disabled = Boolean(token);
+  passwordLinkInput.required = !token;
+  (token ? passwordForm.elements.namedItem('password') : passwordLinkInput).focus();
+}
+
+function closeRecovery() {
+  recoveryToken = undefined;
+  recoveryForm.reset();
+  passwordForm.reset();
+  message(el('password-message'));
+  message(el('login-message'));
+  recovery.hidden = true;
+  passwordPanel.hidden = true;
+  showLogin();
+}
+
+el('forgot-password').addEventListener('click', showRecovery);
+el('paste-recovery-link').addEventListener('click', () => showPasswordReset());
+el('recovery-back').addEventListener('click', closeRecovery);
+el('password-back').addEventListener('click', closeRecovery);
+
+recoveryForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  const submit = recoveryForm.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  message(el('recovery-message'));
+  try {
+    const email = recoveryForm.elements.namedItem('email').value.trim();
+    await api('recover', { body: { email } });
+    message(el('recovery-message'), 'Se o e-mail estiver cadastrado, você receberá um link. Se ele abrir outra página, volte aqui e escolha “Já tenho um link de recuperação”.');
+  } catch (error) {
+    message(el('recovery-message'), error.status ? error.message : 'Falha na conexão. Tente novamente.');
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+passwordForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  const submit = passwordForm.querySelector('button[type="submit"]');
+  const { link, password, confirmation } = Object.fromEntries(new FormData(passwordForm));
+  if (password !== confirmation) {
+    message(el('password-message'), 'As senhas precisam ser iguais.');
+    return;
+  }
+
+  submit.disabled = true;
+  message(el('password-message'));
+  try {
+    await api('reset-password', { body: { password, link, token: recoveryToken } });
+    closeRecovery();
+    message(el('login-message'), 'Senha atualizada. Entre com a nova senha.');
+  } catch (error) {
+    message(el('password-message'), error.status ? error.message : 'Falha na conexão. Tente novamente.');
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+const recoveryParams = new URLSearchParams(location.hash.slice(1));
+if (recoveryParams.has('access_token') || recoveryParams.has('error_code')) {
+  history.replaceState(null, '', location.pathname + location.search);
+}
+const suppliedToken = recoveryParams.get('access_token');
+if (recoveryParams.get('type') === 'recovery' && suppliedToken) {
+  showPasswordReset(suppliedToken);
+} else if (recoveryParams.has('error_code')) {
+  showLogin();
+  message(el('login-message'), 'O link de recuperação expirou ou já foi usado. Solicite outro.');
+} else {
+  run(async () => {
+    try {
+      await load();
+    } catch (error) {
+      if (error.status === 401) showLogin();
+      else throw error;
+    }
+  });
+}

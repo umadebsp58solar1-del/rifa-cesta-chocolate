@@ -79,9 +79,7 @@ function setCookie(res, token, age) {
   res.setHeader('Set-Cookie', `${COOKIE}=${token}; Path=/api/raffle; HttpOnly; Secure; SameSite=Strict; Max-Age=${age}`);
 }
 
-async function isAdmin(req) {
-  const token = req.headers.cookie?.split(';').map(part => part.trim())
-    .find(part => part.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1);
+async function isAdminToken(token) {
   if (!token || !process.env.ADMIN_USER_ID) return false;
   const response = await fetch(`${process.env.SUPABASE_URL}/auth/v1/user`, {
     headers: authHeaders(token),
@@ -91,6 +89,87 @@ async function isAdmin(req) {
   if (!response.ok) throw new Error(`Auth user HTTP ${response.status}`);
   const user = await response.json();
   return user.id === process.env.ADMIN_USER_ID.toLowerCase();
+}
+
+function isAdmin(req) {
+  const token = req.headers.cookie?.split(';').map(part => part.trim())
+    .find(part => part.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1);
+  return isAdminToken(token);
+}
+
+async function authRequest(path, method, body, token) {
+  return fetch(`${process.env.SUPABASE_URL}/auth/v1/${path}`, {
+    method,
+    headers: { ...authHeaders(token), 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(8000),
+  });
+}
+
+function recoveryHash(value) {
+  if (typeof value !== 'string' || value.length > 4096 || !URL.canParse(value)) return null;
+  const url = new URL(value);
+  if (url.origin !== new URL(process.env.SUPABASE_URL).origin ||
+    url.pathname !== '/auth/v1/verify' || url.searchParams.get('type') !== 'recovery') return null;
+  const token = url.searchParams.get('token');
+  return token && /^[a-z0-9_-]{20,256}$/i.test(token) ? token : null;
+}
+
+async function recover(req, res) {
+  const email = req.body?.email;
+  if (typeof email !== 'string' || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({ message: 'Informe um e-mail válido.' });
+  }
+  const productionHost = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  const origin = process.env.RAFFLE_SITE_URL || (productionHost && `https://${productionHost}`);
+  if (!origin) throw new Error('Recovery callback not configured');
+  const callback = new URL('/admin', origin).href;
+  const params = new URLSearchParams({ redirect_to: callback });
+  const response = await authRequest(`recover?${params}`, 'POST', { email: email.trim() });
+  if (response.status === 429) {
+    return res.status(429).json({ message: 'Aguarde alguns minutos antes de solicitar outro link.' });
+  }
+  if (!response.ok) throw new Error(`Auth recovery HTTP ${response.status}`);
+  return res.status(200).json({ ok: true });
+}
+
+async function resetPassword(req, res) {
+  const { password, token: inputToken, link } = req.body ?? {};
+  if (typeof password !== 'string' || password.length < 8 || password.length > 72 ||
+    Buffer.byteLength(password, 'utf8') > 72) {
+    return res.status(400).json({ message: 'Use uma senha de 8 a 72 caracteres simples.' });
+  }
+  const rejected = () => res.status(401).json({
+    message: 'Este link de recuperação é inválido, expirou ou já foi usado. Solicite um novo.',
+  });
+  let token = inputToken;
+  if (!token) {
+    const tokenHash = recoveryHash(link);
+    if (!tokenHash) return rejected();
+    const verification = await authRequest('verify', 'POST', { type: 'recovery', token_hash: tokenHash });
+    if ([400, 401, 403, 422].includes(verification.status)) return rejected();
+    if (verification.status === 429) {
+      return res.status(429).json({ message: 'Aguarde alguns minutos e tente novamente.' });
+    }
+    if (!verification.ok) throw new Error(`Auth recovery verification HTTP ${verification.status}`);
+    token = (await verification.json()).access_token;
+  }
+  if (typeof token !== 'string' || token.length > 4096 ||
+    !/^[a-z0-9_-]+\.[a-z0-9_-]+\.[a-z0-9_-]+$/i.test(token) || !await isAdminToken(token)) {
+    return rejected();
+  }
+
+  const response = await authRequest('user', 'PUT', { password }, token);
+  if (response.status === 429) {
+    return res.status(429).json({ message: 'Aguarde alguns minutos e tente novamente.' });
+  }
+  if ([401, 403].includes(response.status)) return rejected();
+  if ([400, 422].includes(response.status)) {
+    return res.status(400).json({ message: 'Escolha uma senha forte e diferente da senha atual.' });
+  }
+  if (!response.ok) throw new Error(`Auth password update HTTP ${response.status}`);
+  setCookie(res, '', 0);
+  return res.status(200).json({ ok: true });
 }
 
 export default async function handler(req, res) {
@@ -132,6 +211,9 @@ export default async function handler(req, res) {
       const result = await rpc('raffle_reserve', { p_id: id, p_name: name, p_phone: phone, p_numbers: numbers });
       return sendResult(res, result, 201);
     }
+
+    if (action === 'recover' && req.method === 'POST') return await recover(req, res);
+    if (action === 'reset-password' && req.method === 'POST') return await resetPassword(req, res);
 
     if (action === 'login' && req.method === 'POST') {
       const { email, password } = req.body ?? {};

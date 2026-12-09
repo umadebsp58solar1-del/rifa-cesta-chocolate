@@ -35,6 +35,12 @@ Guarde as chaves de ambiente na Vercel, fora do Git. O projeto usa Node.js 24.
 
 O total de números fica fixo após a primeira reserva da campanha. Alterações de preço, prazo e Pix valem para novas reservas. A confirmação de pagamentos é manual. Se o prazo expirar, o painel ainda permite confirmar um Pix recebido se os números continuarem disponíveis. Se algum número já tiver sido atribuído, trate o caso com o participante.
 
+## Recuperação de senha do administrador
+
+No painel, clique em **Esqueci minha senha** para solicitar um e-mail pelo Supabase. Em **Authentication → URL Configuration**, inclua a URL pública do painel (por exemplo, `https://sua-rifa.vercel.app/admin`) em **Redirect URLs** para o link abrir diretamente a tela de redefinição. Se o link apontar para outro endereço, copie o endereço do botão do e-mail sem abri-lo primeiro e use **Já tenho um link de recuperação** no painel.
+
+A recuperação usa o domínio de produção informado pela Vercel. Se a campanha tiver outro domínio público principal, defina `RAFFLE_SITE_URL` como a origem HTTPS desse domínio nas variáveis de produção.
+
 ## Automatize as alterações de código
 
 1. Autorize o Codex a trabalhar no repositório GitHub.
