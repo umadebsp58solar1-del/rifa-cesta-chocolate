@@ -1,0 +1,326 @@
+import { api, date, el, message, money, numberLabel } from './shared.js';
+
+const login = el('login');
+const loginForm = el('login-form');
+const dashboard = el('dashboard');
+const filter = el('status-filter');
+const feedback = el('dashboard-message');
+const statuses = { pending: 'Aguardando Pix', paid: 'Pago', expired: 'Expirado', cancelled: 'Liberado' };
+const pageSize = 30;
+let page = 0;
+let busy = false;
+
+function element(tag, value, className) {
+  const node = document.createElement(tag);
+  if (value) node.textContent = value;
+  if (className) node.className = className;
+  return node;
+}
+
+function showLogin() {
+  el('session-loading').hidden = true;
+  dashboard.hidden = true;
+  el('reservations').replaceChildren();
+  settingsForm.reset();
+  settingsForm.hidden = true;
+  campaignSettings = undefined;
+  settingsView(false);
+  login.hidden = false;
+  page = 0;
+}
+
+function showDashboard() {
+  login.hidden = true;
+  el('session-loading').hidden = true;
+  dashboard.hidden = false;
+}
+
+function makeCard(reservation) {
+  const card = element('article', '', 'reservation');
+  const person = element('div', '', 'details');
+  const phone = element('a', reservation.phone);
+  phone.href = `https://wa.me/55${reservation.phone}`;
+  phone.target = '_blank';
+  phone.rel = 'noopener';
+  person.append(element('strong', reservation.buyer_name), phone, element('small', reservation.id));
+
+  const payment = element('div', '', 'details');
+  payment.append(
+    element('strong', money(reservation.amount_cents)),
+    element('span', reservation.numbers.map(numberLabel).join(', ')),
+  );
+
+  const status = reservation.effective_status;
+  const tracking = element('div', '', 'details');
+  tracking.append(
+    element('span', statuses[status], `badge ${status}`),
+    element('small', `Reserva: ${date(reservation.created_at)}`),
+    element('small', `Prazo: ${date(reservation.expires_at)}`),
+  );
+  if (reservation.paid_at) tracking.append(element('small', `Confirmado: ${date(reservation.paid_at)}`));
+  if (reservation.cancelled_at) tracking.append(element('small', `Liberado: ${date(reservation.cancelled_at)}`));
+
+  const actions = element('div', '', 'reservation-actions');
+  if (status === 'pending' || status === 'expired') {
+    const confirm = element('button', 'Confirmar Pix', 'button primary');
+    const cancel = element('button', 'Liberar', 'button subtle');
+    confirm.type = cancel.type = 'button';
+    confirm.addEventListener('click', () => update(reservation, 'confirm'));
+    cancel.addEventListener('click', () => update(reservation, 'cancel'));
+    actions.append(confirm);
+    if (status === 'pending') actions.append(cancel);
+  }
+  card.append(person, payment, tracking, actions);
+  return card;
+}
+
+function render(data) {
+  el('reservations').replaceChildren(...data.reservations.map(makeCard));
+  const total = data.total;
+  el('result-count').textContent = total ? `${total} ${total === 1 ? 'reserva' : 'reservas'}` : 'Nenhuma reserva neste filtro.';
+  el('pagination').hidden = total <= pageSize;
+  el('page-info').textContent = `Página ${page + 1} de ${Math.ceil(total / pageSize)}`;
+  el('previous-page').disabled = page === 0;
+  el('next-page').disabled = (page + 1) * pageSize >= total;
+}
+
+async function load() {
+  const status = filter.value;
+  let data = await api('list', { query: { status, page } });
+  if (page > 0 && !data.reservations.length) {
+    page = Math.max(0, Math.ceil(data.total / pageSize) - 1);
+    data = await api('list', { query: { status, page } });
+  }
+  showDashboard();
+  render(data);
+}
+
+async function run(task) {
+  if (busy) return;
+  busy = true;
+  filter.disabled = true;
+  el('refresh').disabled = true;
+  el('logout').disabled = true;
+  for (const button of el('reservations').querySelectorAll('button')) button.disabled = true;
+  try {
+    await task();
+  } catch (error) {
+    if (error.status === 401) {
+      showLogin();
+      message(el('login-message'), error.message);
+    } else if (dashboard.hidden) {
+      message(el('session-loading'), error.status ? error.message : 'Falha na conexão. Recarregue a página.');
+    } else {
+      message(feedback, error.status ? error.message : 'Falha na conexão. Tente novamente.');
+    }
+  } finally {
+    busy = false;
+    filter.disabled = false;
+    el('refresh').disabled = false;
+    el('logout').disabled = false;
+    for (const button of el('reservations').querySelectorAll('button')) button.disabled = false;
+  }
+}
+
+function update(reservation, operation) {
+  const confirmation = operation === 'confirm'
+    ? `Você conferiu o recebimento de ${money(reservation.amount_cents)} para esta reserva?`
+    : 'Liberar os números desta reserva para outras pessoas?';
+  if (!window.confirm(confirmation)) return;
+  run(async () => {
+    message(feedback);
+    try {
+      await api('update', { body: { id: reservation.id, operation } });
+    } catch (error) {
+      if (error.status === 409) await load();
+      throw error;
+    }
+    await load();
+    message(feedback, operation === 'confirm' ? 'Pagamento confirmado.' : 'Números liberados.');
+  });
+}
+
+loginForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  const submit = loginForm.querySelector('button');
+  submit.disabled = true;
+  message(el('login-message'));
+  const { email, password } = Object.fromEntries(new FormData(loginForm));
+  try {
+    await api('login', { body: { email: email.trim(), password } });
+    loginForm.reset();
+    await run(load);
+  } catch (error) {
+    message(el('login-message'), error.status ? error.message : 'Falha na conexão. Tente novamente.');
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+el('logout').addEventListener('click', () => run(async () => {
+  await api('logout', { body: {} });
+  message(el('login-message'));
+  showLogin();
+}));
+
+function reload() {
+  run(async () => {
+    message(feedback);
+    await load();
+  });
+}
+
+filter.addEventListener('change', () => { page = 0; reload(); });
+el('refresh').addEventListener('click', reload);
+el('previous-page').addEventListener('click', () => { if (!busy) { page--; reload(); } });
+el('next-page').addEventListener('click', () => { if (!busy) { page++; reload(); } });
+
+run(async () => {
+  try {
+    await load();
+  } catch (error) {
+    if (error.status === 401) showLogin();
+    else throw error;
+  }
+});
+
+const settingsForm = el('settings-form');
+const fields = settingsForm.elements;
+const settingsMessage = el('settings-message');
+const settingsReload = el('reload-settings');
+const settingsSubmit = settingsForm.querySelector('button[type="submit"]');
+let campaignSettings;
+let settingsRequest = false;
+
+function settingsView(active) {
+  el('view-reservations').setAttribute('aria-pressed', String(!active));
+  el('view-settings').setAttribute('aria-pressed', String(active));
+  el('reservations-panel').hidden = active;
+  el('settings-panel').hidden = !active;
+}
+
+function fillSettings(campaign) {
+  campaignSettings = campaign;
+  settingsForm.reset();
+  for (const key of ['title', 'subtitle', 'organizer', 'draw_label', 'contact_phone', 'pix_key',
+    'pix_recipient', 'total_numbers', 'max_per_reservation', 'hold_minutes']) {
+    fields.namedItem(key).value = campaign[key] ?? '';
+  }
+  fields.namedItem('price').value = (campaign.price_cents / 100).toFixed(2);
+  fields.namedItem('is_open').checked = campaign.is_open;
+  fields.namedItem('total_numbers').readOnly = campaign.total_locked;
+  el('total-help').textContent = campaign.total_locked ? 'A campanha já recebeu reservas. O total está fixo.' : '';
+  el('settings-image').src = campaign.has_image ? `/api/raffle?action=image&v=${campaign.revision}` : '/assets/cesta.webp';
+  el('reset-photo-label').hidden = !campaign.has_image;
+  settingsReload.hidden = true;
+  settingsForm.hidden = false;
+}
+
+async function loadSettings() {
+  if (settingsRequest) return;
+  settingsRequest = true;
+  settingsForm.hidden = true;
+  settingsReload.hidden = true;
+  message(settingsMessage, 'Carregando campanha…');
+  try {
+    fillSettings(await api('config'));
+    message(settingsMessage);
+  } catch (error) {
+    if (error.status === 401) {
+      showLogin();
+      message(el('login-message'), error.message);
+    } else {
+      settingsReload.hidden = false;
+      message(settingsMessage, error.status ? error.message : 'Falha na conexão. Recarregue os dados.');
+    }
+  } finally {
+    settingsRequest = false;
+  }
+}
+
+async function encodeImage(file) {
+  if (file.size > 12 * 1024 * 1024) throw new Error('Escolha uma foto de até 12 MB.');
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+  } catch {
+    throw new Error('Não foi possível ler a foto. Use um arquivo JPEG, PNG ou WebP.');
+  }
+  try {
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d', { alpha: false });
+    for (const maxSize of [1100, 820, 600]) {
+      const scale = Math.min(1, maxSize / Math.max(bitmap.width, bitmap.height));
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      context.fillStyle = '#fff';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      const encoded = canvas.toDataURL('image/webp', .82);
+      if (encoded.startsWith('data:image/webp;base64,') && encoded.length < 399000) return encoded.split(',')[1];
+    }
+    throw new Error('Não foi possível preparar a foto. Use uma imagem menor ou outro navegador.');
+  } finally {
+    bitmap.close();
+  }
+}
+
+settingsForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (settingsRequest || !campaignSettings) return;
+  const data = new FormData(settingsForm);
+  let contact = data.get('contact_phone').replace(/\D/g, '');
+  if (contact.length === 10 || contact.length === 11) contact = `55${contact}`;
+  if (contact && !/^55\d{10,11}$/.test(contact)) {
+    message(settingsMessage, 'Informe um WhatsApp brasileiro com DDD.');
+    return;
+  }
+
+  const payload = {
+    title: data.get('title'), subtitle: data.get('subtitle'), organizer: data.get('organizer'),
+    draw_label: data.get('draw_label'), contact_phone: contact || null, price_cents: Math.round(Number(data.get('price')) * 100),
+    total_numbers: Number(data.get('total_numbers')), max_per_reservation: Number(data.get('max_per_reservation')),
+    hold_minutes: Number(data.get('hold_minutes')), pix_key: data.get('pix_key'), pix_recipient: data.get('pix_recipient'),
+    is_open: data.has('is_open'), revision: campaignSettings.revision,
+  };
+  if (payload.max_per_reservation > payload.total_numbers) {
+    message(settingsMessage, 'O máximo por reserva deve ser menor ou igual ao total de números.');
+    return;
+  }
+
+  settingsRequest = true;
+  settingsSubmit.disabled = true;
+  el('logout').disabled = true;
+  message(settingsMessage, 'Salvando campanha…');
+  try {
+    const image = data.get('image');
+    if (image.size) payload.image_webp = await encodeImage(image);
+    else if (data.has('reset_photo')) payload.image_webp = null;
+    fillSettings(await api('config', { body: payload }));
+    message(settingsMessage, 'Alterações publicadas.');
+  } catch (error) {
+    if (error.status === 401) {
+      showLogin();
+      message(el('login-message'), error.message);
+    } else {
+      settingsReload.hidden = !['stale', 'total_locked'].includes(error.code);
+      message(settingsMessage, error.message === 'Failed to fetch' ? 'Falha na conexão. Tente novamente.' : error.message);
+    }
+  } finally {
+    settingsRequest = false;
+    settingsSubmit.disabled = false;
+    el('logout').disabled = false;
+  }
+});
+
+el('view-settings').addEventListener('click', () => {
+  if (busy || settingsRequest || !el('settings-panel').hidden) return;
+  settingsView(true);
+  loadSettings();
+});
+el('view-reservations').addEventListener('click', () => {
+  if (settingsRequest || busy || el('settings-panel').hidden) return;
+  settingsView(false);
+  reload();
+});
+settingsReload.addEventListener('click', loadSettings);

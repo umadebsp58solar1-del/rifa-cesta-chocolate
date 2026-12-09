@@ -1,0 +1,195 @@
+const COOKIE = 'raffle_admin';
+const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
+const filters = new Set(['pending', 'paid', 'expired', 'cancelled', 'all']);
+
+const errors = {
+  invalid: [400, 'Confira os dados e os números selecionados.'],
+  unavailable: [409, 'Alguns números acabaram de ficar indisponíveis. Confira sua seleção e tente novamente.'],
+  reassigned: [409, 'Ao menos um número desta reserva já foi atribuído novamente. Confira o pagamento e contate o participante.'],
+  expired: [409, 'O prazo da reserva terminou ou ela já foi liberada.'],
+  closed: [409, 'As reservas estão fechadas.'],
+  no_pix: [409, 'Informe a chave Pix antes de abrir as reservas.'],
+  total_locked: [409, 'O total de números fica fixo após a primeira reserva.'],
+  stale: [409, 'A campanha foi alterada em outra sessão. Recarregue os dados antes de editar.'],
+  missing: [404, 'Reserva não encontrada.'],
+};
+
+function authHeaders(token) {
+  const headers = { apikey: process.env.SUPABASE_PUBLISHABLE_KEY };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  return headers;
+}
+
+async function rpc(name, args = {}) {
+  const key = process.env.SUPABASE_SECRET_KEY;
+  const headers = { apikey: key, 'Content-Type': 'application/json' };
+  if (key?.startsWith('eyJ')) headers.Authorization = `Bearer ${key}`;
+  const response = await fetch(`${process.env.SUPABASE_URL}/rest/v1/rpc/${name}`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(args),
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!response.ok) throw new Error(`RPC ${name} HTTP ${response.status}`);
+  return response.json();
+}
+
+function campaignSettings(body) {
+  const textLimits = { title: 90, subtitle: 280, organizer: 100, draw_label: 100, pix_key: 140, pix_recipient: 100 };
+  const numberLimits = {
+    price_cents: [1, 100000], total_numbers: [1, 1000], max_per_reservation: [1, 1000],
+    hold_minutes: [5, 1440], revision: [0, 2147483646],
+  };
+  if (!body || typeof body !== 'object' || typeof body.is_open !== 'boolean') return null;
+  const settings = { is_open: body.is_open };
+  for (const [field, limit] of Object.entries(textLimits)) {
+    if (typeof body[field] !== 'string') return null;
+    const value = body[field].trim();
+    if (value.length > limit || (!field.startsWith('pix_') && !value)) return null;
+    settings[field] = value;
+  }
+  for (const [field, [min, max]] of Object.entries(numberLimits)) {
+    const value = body[field];
+    if (!Number.isInteger(value) || value < min || value > max) return null;
+    settings[field] = value;
+  }
+  if (settings.max_per_reservation > settings.total_numbers) return null;
+  if (body.contact_phone !== null && (typeof body.contact_phone !== 'string' || !/^55\d{10,11}$/.test(body.contact_phone))) return null;
+  settings.contact_phone = body.contact_phone;
+  if (Object.hasOwn(body, 'image_webp')) {
+    const image = body.image_webp;
+    if (image !== null) {
+      if (typeof image !== 'string' || image.length > 400000 || image.length % 4 !== 0 ||
+        !/^[A-Za-z0-9+/]+={0,2}$/.test(image)) return null;
+      const bytes = Buffer.from(image, 'base64');
+      if (bytes.toString('ascii', 0, 4) !== 'RIFF' || bytes.toString('ascii', 8, 12) !== 'WEBP') return null;
+    }
+    settings.image_webp = image;
+  }
+  return settings;
+}
+
+function sendResult(res, result, success = 200) {
+  if (!result?.error) return res.status(success).json(result);
+  const [status, message] = errors[result.error] ?? [500, 'Não foi possível concluir a operação.'];
+  return res.status(status).json({ ...result, message });
+}
+
+function setCookie(res, token, age) {
+  res.setHeader('Set-Cookie', `${COOKIE}=${token}; Path=/api/raffle; HttpOnly; Secure; SameSite=Strict; Max-Age=${age}`);
+}
+
+async function isAdmin(req) {
+  const token = req.headers.cookie?.split(';').map(part => part.trim())
+    .find(part => part.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1);
+  if (!token || !process.env.ADMIN_USER_ID) return false;
+  const response = await fetch(`${process.env.SUPABASE_URL}/auth/v1/user`, {
+    headers: authHeaders(token),
+    signal: AbortSignal.timeout(8000),
+  });
+  if (response.status === 401 || response.status === 403) return false;
+  if (!response.ok) throw new Error(`Auth user HTTP ${response.status}`);
+  const user = await response.json();
+  return user.id === process.env.ADMIN_USER_ID.toLowerCase();
+}
+
+export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    const query = new URL(req.url, 'http://localhost').searchParams;
+    const action = query.get('action') ?? 'state';
+    if (req.method === 'POST' &&
+      (!req.headers['content-type']?.startsWith('application/json') ||
+       (req.headers.origin && new URL(req.headers.origin).host !== req.headers.host) ||
+       req.headers['sec-fetch-site'] === 'cross-site')) {
+      return res.status(403).json({ message: 'Origem da solicitação inválida.' });
+    }
+
+    if (action === 'state' && req.method === 'GET') {
+      return sendResult(res, await rpc('raffle_public_state'));
+    }
+
+    if (action === 'image' && req.method === 'GET') {
+      const image = await rpc('raffle_image');
+      if (!image) {
+        res.statusCode = 302;
+        res.setHeader('Location', '/assets/cesta.webp');
+        return res.end();
+      }
+      res.setHeader('Content-Type', 'image/webp');
+      return res.end(Buffer.from(image, 'base64'));
+    }
+
+    if (action === 'reserve' && req.method === 'POST') {
+      const { id, name, phone, numbers } = req.body ?? {};
+      if (typeof id !== 'string' || !UUID.test(id) || typeof name !== 'string' ||
+        name.trim().length < 2 || name.trim().length > 100 || typeof phone !== 'string' ||
+        !/^\d{10,11}$/.test(phone) || !Array.isArray(numbers) ||
+        numbers.length < 1 || numbers.length > 1000 ||
+        numbers.some(number => !Number.isInteger(number) || number < 1 || number > 1000)) {
+        return sendResult(res, { error: 'invalid' });
+      }
+      const result = await rpc('raffle_reserve', { p_id: id, p_name: name, p_phone: phone, p_numbers: numbers });
+      return sendResult(res, result, 201);
+    }
+
+    if (action === 'login' && req.method === 'POST') {
+      const { email, password } = req.body ?? {};
+      if (typeof email !== 'string' || email.length > 254 ||
+        typeof password !== 'string' || password.length > 1024 || !password) {
+        return res.status(400).json({ message: 'Informe e-mail e senha.' });
+      }
+      const response = await fetch(`${process.env.SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+        method: 'POST',
+        headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+        signal: AbortSignal.timeout(8000),
+      });
+      if (response.status === 429) return res.status(429).json({ message: 'Muitas tentativas. Aguarde e tente novamente.' });
+      if ([400, 401, 403, 422].includes(response.status)) {
+        return res.status(401).json({ message: 'E-mail ou senha inválidos.' });
+      }
+      if (!response.ok) throw new Error(`Auth token HTTP ${response.status}`);
+      const session = await response.json();
+      if (!process.env.ADMIN_USER_ID || session.user?.id !== process.env.ADMIN_USER_ID.toLowerCase()) {
+        return res.status(401).json({ message: 'E-mail ou senha inválidos.' });
+      }
+      setCookie(res, session.access_token, session.expires_in);
+      return res.status(200).json({ ok: true });
+    }
+
+    if (action === 'logout' && req.method === 'POST') {
+      setCookie(res, '', 0);
+      return res.status(200).json({ ok: true });
+    }
+
+    if (action === 'config' && ['GET', 'POST'].includes(req.method)) {
+      if (!await isAdmin(req)) return res.status(401).json({ message: 'Entre para acessar o painel.' });
+      if (req.method === 'GET') return sendResult(res, await rpc('raffle_admin_config'));
+      const settings = campaignSettings(req.body);
+      if (!settings) return sendResult(res, { error: 'invalid' });
+      return sendResult(res, await rpc('raffle_admin_save', { p_settings: settings }));
+    }
+
+    if ((action === 'list' && req.method === 'GET') || (action === 'update' && req.method === 'POST')) {
+      if (!await isAdmin(req)) return res.status(401).json({ message: 'Entre para acessar o painel.' });
+      if (action === 'list') {
+        const status = query.get('status') ?? 'pending';
+        const page = Number(query.get('page') ?? 0);
+        if (!filters.has(status) || !Number.isInteger(page) || page < 0 || page > 100000) {
+          return sendResult(res, { error: 'invalid' });
+        }
+        return sendResult(res, await rpc('raffle_admin_list', { p_status: status, p_page: page }));
+      }
+      const { id, operation } = req.body ?? {};
+      if (typeof id !== 'string' || !UUID.test(id) || !['confirm', 'cancel'].includes(operation)) {
+        return sendResult(res, { error: 'invalid' });
+      }
+      return sendResult(res, await rpc('raffle_admin_update', { p_id: id, p_action: operation }));
+    }
+    return res.status(404).json({ message: 'Operação não encontrada.' });
+  } catch (error) {
+    console.error(error.message);
+    return res.status(503).json({ message: 'Serviço temporariamente indisponível. Tente novamente.' });
+  }
+}

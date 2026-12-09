@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Painel • Rifa da cesta</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/site.css">
+  <script type="module" src="/assets/admin.js"></script>
+</head>
+<body>
+  <header class="top wrap">
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">✦</span> Rifa da cesta</a>
+    <a class="top-link" href="/">Ver página pública ↗</a>
+  </header>
+  <main class="wrap admin">
+    <p id="session-loading" role="status">Verificando sessão…</p>
+    <section class="panel login" id="login" hidden>
+      <h1>Painel administrativo</h1>
+      <p>Entre com a conta da organização.</p>
+      <form id="login-form">
+        <label>E-mail<input type="email" name="email" autocomplete="username" maxlength="254" required></label>
+        <label>Senha<input type="password" name="password" autocomplete="current-password" maxlength="1024" required></label>
+        <p class="feedback" id="login-message" role="alert" hidden></p>
+        <button type="submit" class="button primary full">Entrar</button>
+      </form>
+    </section>
+    <section id="dashboard" hidden aria-labelledby="admin-title">
+      <div class="admin-heading">
+        <div><h1 id="admin-title">Reservas da rifa</h1><p>Confira o Pix na sua conta antes de confirmar uma reserva.</p></div>
+        <button id="logout" type="button" class="button subtle">Sair</button>
+      </div>
+      <div class="admin-views" aria-label="Seções da administração">
+        <button id="view-reservations" class="button subtle" type="button" aria-pressed="true">Reservas</button>
+        <button id="view-settings" class="button subtle" type="button" aria-pressed="false">Editar campanha</button>
+      </div>
+      <section class="panel admin-panel" id="reservations-panel" aria-label="Lista de reservas">
+        <div class="admin-toolbar">
+          <label>Filtrar por situação
+            <select id="status-filter">
+              <option value="pending">Aguardando Pix</option>
+              <option value="paid">Pagas</option>
+              <option value="expired">Expiradas</option>
+              <option value="cancelled">Liberadas</option>
+              <option value="all">Todas</option>
+            </select>
+          </label>
+          <button id="refresh" type="button" class="button subtle">Atualizar</button>
+        </div>
+        <p class="feedback" id="dashboard-message" role="status" hidden></p>
+        <p id="result-count" class="result-count" aria-live="polite"></p>
+        <div id="reservations" class="reservation-list"></div>
+        <div id="pagination" class="pagination" hidden>
+          <button id="previous-page" class="button subtle" type="button">Anterior</button>
+          <span id="page-info"></span>
+          <button id="next-page" class="button subtle" type="button">Próxima</button>
+        </div>
+      </section>
+      <section class="panel admin-panel" id="settings-panel" aria-labelledby="settings-title" hidden>
+        <h2 id="settings-title">Editar campanha</h2>
+        <p class="settings-intro">Ao salvar, a página pública é atualizada.</p>
+        <p class="feedback" id="settings-message" role="status" hidden></p>
+        <button id="reload-settings" class="button subtle" type="button" hidden>Recarregar dados</button>
+        <form id="settings-form" hidden>
+          <div class="settings-grid">
+            <label>Título<input name="title" maxlength="90" required></label>
+            <label>Data do sorteio<input name="draw_label" maxlength="100" placeholder="Ex.: 20 de dezembro de 2026" required></label>
+            <label class="settings-wide">Descrição<textarea name="subtitle" maxlength="280" rows="3" required></textarea></label>
+            <label>Organização<input name="organizer" maxlength="100" required></label>
+            <label>WhatsApp da organização (opcional)<input name="contact_phone" type="tel" maxlength="24" placeholder="(11) 99999-9999"></label>
+            <label>Valor por número (R$)<input name="price" type="number" min="0.01" max="1000" step="0.01" required></label>
+            <label>Total de números<input name="total_numbers" type="number" min="1" max="1000" step="1" required aria-describedby="total-help"><small id="total-help"></small></label>
+            <label>Máximo por reserva<input name="max_per_reservation" type="number" min="1" max="1000" step="1" required></label>
+            <label>Prazo de pagamento em minutos<input name="hold_minutes" type="number" min="5" max="1440" step="1" required></label>
+            <label>Chave Pix<input name="pix_key" maxlength="140" autocomplete="off"></label>
+            <label>Nome do recebedor Pix (opcional)<input name="pix_recipient" maxlength="100"></label>
+            <div class="settings-wide image-settings">
+              <img id="settings-image" alt="Foto atual do prêmio" width="160" height="100">
+              <div>
+                <label>Foto do prêmio<input name="image" type="file" accept="image/jpeg,image/png,image/webp"></label>
+                <small>JPEG, PNG ou WebP de até 12 MB.</small>
+                <label class="checkbox-label" id="reset-photo-label" hidden><input name="reset_photo" type="checkbox"> Restaurar foto ilustrativa</label>
+              </div>
+            </div>
+            <label class="checkbox-label settings-wide"><input name="is_open" type="checkbox"> Aceitar novas reservas</label>
+          </div>
+          <div><button class="button primary" type="submit">Salvar alterações</button></div>
+        </form>
+      </section>
+    </section>
+  </main>
+</body>
+</html>

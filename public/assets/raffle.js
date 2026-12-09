@@ -1,0 +1,260 @@
+import { api, date, el, message, money, numberLabel } from './shared.js';
+
+const form = el('booking-form');
+const grid = el('grid');
+const range = el('range');
+const receipt = el('receipt');
+const notices = el('booking-message');
+const randomButtons = [...document.querySelectorAll('[data-random]')];
+const selected = new Set();
+const pageSize = 50;
+let campaign;
+let submitting = false;
+let pendingRequest;
+let lastRefresh = 0;
+let currentReceipt;
+let receiptTimer;
+
+function selectedNumbers() {
+  return [...selected].sort((first, second) => first - second);
+}
+
+function availableNumbers() {
+  return Array.from({ length: campaign.total_numbers }, (_, index) => index + 1)
+    .filter(number => !campaign.occupied[number] && !selected.has(number));
+}
+
+function renderRange() {
+  const focusedNumber = document.activeElement?.dataset.number;
+  const start = Number(range.value);
+  const end = Math.min(start + pageSize - 1, campaign.total_numbers);
+  const buttons = document.createDocumentFragment();
+  for (let number = start; number <= end; number++) {
+    const chosen = selected.has(number);
+    const status = campaign.occupied[number];
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = `number ${chosen ? 'selected' : status ?? 'free'}`;
+    button.dataset.number = number;
+    button.textContent = numberLabel(number);
+    button.disabled = Boolean(status);
+    button.setAttribute('aria-pressed', chosen);
+    button.setAttribute('aria-label', `Número ${number}${status ? (status === 'paid' ? ', pago' : ', reservado') : ''}`);
+    buttons.append(button);
+  }
+  grid.replaceChildren(buttons);
+  if (focusedNumber) grid.querySelector(`[data-number="${focusedNumber}"]:not(:disabled)`)?.focus({ preventScroll: true });
+}
+
+function renderSelection() {
+  const numbers = selectedNumbers();
+  const allowed = campaign.is_open && !submitting && receipt.hidden;
+  el('chosen-summary').textContent = numbers.length
+    ? `${numbers.length === 1 ? 'Número' : 'Números'} ${numbers.map(numberLabel).join(', ')}`
+    : 'Nenhum número selecionado.';
+  el('total-price').textContent = money(numbers.length * campaign.price_cents);
+  el('reserve').disabled = !allowed || !numbers.length;
+  el('clear').disabled = !allowed || !numbers.length;
+  const canAdd = allowed && numbers.length < campaign.max_per_reservation && availableNumbers().length > 0;
+  for (const button of randomButtons) button.disabled = !canAdd;
+}
+
+function renderCampaign() {
+  const title = el('campaign-title');
+  if (title.textContent !== campaign.title) {
+    if (campaign.title === 'Cesta de Chocolate') {
+      const accent = document.createElement('em');
+      accent.textContent = 'Chocolate';
+      title.replaceChildren('Cesta de ', accent);
+    } else title.textContent = campaign.title;
+  }
+  const image = el('campaign-image');
+  const source = campaign.has_image ? `/api/raffle?action=image&v=${campaign.revision}` : '/assets/cesta.webp';
+  if (image.getAttribute('src') !== source) image.src = source;
+  image.alt = campaign.has_image ? `Foto do prêmio da rifa ${campaign.title}` : 'Foto ilustrativa de uma cesta de vime cheia de chocolates';
+  el('illustrative-note').hidden = campaign.has_image;
+  document.title = `Rifa • ${campaign.title}`;
+  el('subtitle').textContent = campaign.subtitle;
+  message(el('draw-label'), `Sorteio · ${campaign.draw_label}`);
+  el('unit-price').textContent = money(campaign.price_cents);
+  el('hero-price').hidden = false;
+  el('organizer').textContent = campaign.organizer;
+  el('contact').hidden = !campaign.contact_phone;
+  if (campaign.contact_phone) el('contact').href = `https://wa.me/${campaign.contact_phone}`;
+
+  const used = Object.keys(campaign.occupied).length;
+  el('availability-text').textContent = `${campaign.total_numbers - used} de ${campaign.total_numbers} números livres`;
+  el('availability-bar').max = campaign.total_numbers;
+  el('availability-bar').value = used;
+  el('availability').hidden = false;
+  el('participation').hidden = false;
+  form.hidden = !campaign.is_open || !receipt.hidden;
+  message(el('load-status'), campaign.is_open ? '' : 'As reservas estão fechadas.');
+
+  if (Number(range.dataset.total) !== campaign.total_numbers) {
+    const previous = Number(range.value);
+    range.replaceChildren();
+    for (let start = 1; start <= campaign.total_numbers; start += pageSize) {
+      range.add(new Option(`${numberLabel(start)}–${Math.min(start + pageSize - 1, campaign.total_numbers)}`, start));
+    }
+    if (previous && previous <= campaign.total_numbers) range.value = String(previous);
+    range.dataset.total = campaign.total_numbers;
+  }
+  renderRange();
+  renderSelection();
+}
+
+async function refresh() {
+  const refreshNumber = ++lastRefresh;
+  try {
+    const data = await api('state');
+    if (refreshNumber !== lastRefresh) return;
+    campaign = data;
+    let removed = false;
+    for (const number of selectedNumbers()) {
+      if (campaign.occupied[number] || number > campaign.total_numbers) {
+        selected.delete(number);
+        removed = true;
+      }
+    }
+    renderCampaign();
+    if (removed) message(notices, 'Alguns números da sua seleção ficaram indisponíveis. Confira a grade.');
+  } catch {
+    if (refreshNumber === lastRefresh) message(el('load-status'), 'Não foi possível atualizar a disponibilidade. Tentaremos novamente em instantes.');
+  }
+}
+
+function addNumber(number) {
+  if (selected.size >= campaign.max_per_reservation) {
+    message(notices, `Escolha até ${campaign.max_per_reservation} números por reserva.`);
+    return;
+  }
+  selected.add(number);
+}
+
+grid.addEventListener('click', event => {
+  const number = Number(event.target.closest('button')?.dataset.number);
+  if (!number || !campaign?.is_open || submitting || !receipt.hidden) return;
+  message(notices);
+  if (selected.has(number)) selected.delete(number);
+  else addNumber(number);
+  renderRange();
+  renderSelection();
+});
+
+range.addEventListener('change', renderRange);
+el('clear').addEventListener('click', () => {
+  message(notices);
+  selected.clear();
+  renderRange();
+  renderSelection();
+});
+
+for (const button of randomButtons) {
+  button.addEventListener('click', () => {
+    if (!campaign?.is_open || submitting || !receipt.hidden) return;
+    const choices = availableNumbers();
+    const count = Math.min(Number(button.dataset.random), choices.length, campaign.max_per_reservation - selected.size);
+    message(notices);
+    for (let index = 0; index < count; index++) {
+      const position = Math.floor(Math.random() * choices.length);
+      addNumber(choices.splice(position, 1)[0]);
+    }
+    renderRange();
+    renderSelection();
+  });
+}
+
+function updateReceipt() {
+  const expired = currentReceipt.status !== 'paid' && Date.now() >= Date.parse(currentReceipt.expires_at);
+  const paid = currentReceipt.status === 'paid';
+  el('receipt-heading').textContent = paid ? 'Pagamento confirmado' : expired ? 'Prazo da reserva encerrado' : 'Reserva criada';
+  el('receipt-deadline').textContent = paid ? 'A organização confirmou seu Pix.' :
+    expired ? 'Se você já pagou, fale com a organização e informe o código abaixo.' :
+      `Pague até ${date(currentReceipt.expires_at)} (horário de Brasília).`;
+  el('pix-key').closest('label').hidden = expired || paid;
+  el('copy-pix').hidden = expired || paid;
+  message(el('pix-recipient'), expired || paid || !currentReceipt.pix_recipient ? '' : `Recebedor: ${currentReceipt.pix_recipient}`);
+  if (expired || paid) {
+    clearInterval(receiptTimer);
+    message(el('copy-message'));
+  }
+}
+
+function showReceipt(booking) {
+  currentReceipt = booking;
+  receipt.hidden = false;
+  form.hidden = true;
+  el('receipt-amount').textContent = `${booking.numbers.map(numberLabel).join(', ')} · ${money(booking.amount_cents)}`;
+  el('pix-key').value = booking.pix_key;
+  el('receipt-code').textContent = `Código: ${booking.id}`;
+  receiptTimer = setInterval(updateReceipt, 5000);
+  updateReceipt();
+  receipt.focus();
+}
+
+form.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!campaign?.is_open || submitting || !selected.size) return;
+  const data = new FormData(form);
+  let phone = data.get('phone').replace(/\D/g, '');
+  if (phone.length > 11 && phone.startsWith('55')) phone = phone.slice(2);
+  const name = data.get('name').trim();
+  if (!/^\d{10,11}$/.test(phone) || name.length < 2) {
+    message(notices, 'Informe seu nome e um WhatsApp com DDD.');
+    return;
+  }
+
+  const details = { name, phone, numbers: selectedNumbers() };
+  const signature = JSON.stringify(details);
+  if (pendingRequest?.signature !== signature) pendingRequest = { signature, id: crypto.randomUUID() };
+  submitting = true;
+  lastRefresh++;
+  message(notices, 'Registrando sua reserva…');
+  renderSelection();
+  try {
+    const booking = await api('reserve', { body: { ...details, id: pendingRequest.id } });
+    pendingRequest = undefined;
+    selected.clear();
+    form.reset();
+    showReceipt(booking);
+    await refresh();
+  } catch (error) {
+    if (error.status && error.status < 500) pendingRequest = undefined;
+    if (error.code === 'unavailable' || error.code === 'closed' || error.code === 'expired') await refresh();
+    message(notices, error.status ? error.message : 'A conexão falhou. Tente novamente com os mesmos dados para recuperar a reserva.');
+  } finally {
+    submitting = false;
+    renderSelection();
+  }
+});
+
+el('copy-pix').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(el('pix-key').value);
+    message(el('copy-message'), 'Chave Pix copiada.');
+  } catch {
+    el('pix-key').select();
+    message(el('copy-message'), 'Selecione e copie a chave manualmente.');
+  }
+});
+
+el('new-booking').addEventListener('click', () => {
+  clearInterval(receiptTimer);
+  currentReceipt = undefined;
+  receipt.hidden = true;
+  form.hidden = !campaign.is_open;
+  message(el('copy-message'));
+  message(notices);
+  renderSelection();
+  el('numbers-title').scrollIntoView();
+  range.focus({ preventScroll: true });
+});
+
+refresh();
+setInterval(() => {
+  if (!document.hidden && !submitting && !pendingRequest) refresh();
+}, 20000);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && !submitting && !pendingRequest) refresh();
+});

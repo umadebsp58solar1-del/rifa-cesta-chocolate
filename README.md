@@ -1,1 +1,46 @@
-# rifa-cesta-chocolate
+# Rifa editável na Vercel
+
+A página pública exibe o prêmio e os números livres, reservados e pagos. Em `/admin`, a organização pode editar título, descrição, data do sorteio, foto, WhatsApp, preço, quantidade de números, limite e prazo da reserva, dados do Pix e situação da campanha. Salvar publica as alterações no mesmo endereço. O painel também permite consultar e liberar reservas e confirmar pagamentos após conferir o extrato.
+
+## Estrutura
+
+| Serviço | Uso |
+| --- | --- |
+| GitHub | Repositório do código, que pode ser privado |
+| Vercel | Site público e API de reservas e administração |
+| Supabase | Banco de dados e autenticação do administrador |
+
+## Configure uma vez
+
+1. Crie um projeto dedicado no Supabase. No **SQL Editor**, execute `supabase/schema.sql`. O modelo começa com as reservas fechadas. Se você já usava a versão anterior, rode o mesmo arquivo atualizado para adicionar os campos e cadastrar o Pix no painel. As reservas existentes são preservadas.
+2. Em **Authentication → Users**, crie e confirme o usuário administrador com seu e-mail e uma senha exclusiva. Copie o **User UID**. Mantenha o provedor de e-mail ativo. Desative o cadastro público se o projeto for exclusivo da rifa.
+3. Em **Project Settings → API Keys**, copie a chave **Publishable** e crie uma chave **Secret** exclusiva para a Vercel. As chaves legadas `anon` e `service_role` também funcionam nos respectivos campos. Copie a URL HTTPS do projeto no painel **Connect** ou em **Data API**.
+4. Suba a pasta extraída `rifa` para um repositório GitHub. A raiz do repositório deve conter `vercel.json`, `api`, `public` e `supabase`.
+5. Na Vercel, selecione **Add New → Project** e importe o repositório pela integração do GitHub. Use **Other** como preset e mantenha a configuração do repositório. Configure as variáveis abaixo no ambiente **Production** antes do primeiro deploy.
+
+| Variável | Valor |
+| --- | --- |
+| `SUPABASE_URL` | URL HTTPS do projeto Supabase, sem barra final |
+| `SUPABASE_PUBLISHABLE_KEY` | Chave Publishable ou chave legada anon |
+| `SUPABASE_SECRET_KEY` | Chave Secret ou chave legada service_role |
+| `ADMIN_USER_ID` | Identificador do usuário administrador no Supabase |
+
+Guarde as chaves de ambiente na Vercel, fora do Git. O projeto usa Node.js 24.
+
+## Coloque a campanha no ar
+
+1. Confira se o endereço de produção, como `https://sua-rifa.vercel.app`, abre numa janela anônima. Se a Vercel exigir login, ajuste **Settings → Deployment Protection** para deixar o domínio de produção público.
+2. Abra `/admin` e entre com a conta criada no Supabase. Em **Editar campanha**, informe os dados do prêmio, o sorteio, o Pix e o prazo. Para abrir as reservas, marque **Aceitar novas reservas** e clique em **Salvar alterações**.
+3. Confira o resultado na página inicial e compartilhe seu endereço. Para parar de receber reservas, desmarque a opção e salve. As reservas existentes continuam no painel.
+
+O total de números fica fixo após a primeira reserva da campanha. Alterações de preço, prazo e Pix valem para novas reservas. A confirmação de pagamentos é manual. Se o prazo expirar, o painel ainda permite confirmar um Pix recebido se os números continuarem disponíveis. Se algum número já tiver sido atribuído, trate o caso com o participante.
+
+## Automatize as alterações de código
+
+1. Autorize o Codex a trabalhar no repositório GitHub.
+2. Configure `main` como **Production Branch** na integração do GitHub com a Vercel. O Codex pode enviar alterações por pull request. A Vercel cria uma prévia para alterações em outras branches e publica em produção após o merge na branch configurada.
+3. Se quiser testar funções de reserva nas prévias da Vercel, configure as variáveis de **Preview** com um projeto Supabase de teste. Assim, reservas de teste ficam separadas dos participantes reais.
+
+As mudanças feitas em **Editar campanha** aparecem diretamente na página. A integração de deploy serve para mudanças de código. Alterações no esquema do banco são aplicadas ao Supabase na implantação inicial ou quando uma atualização do aplicativo exigir.
+
+A chave Pix e o valor são exibidos para o participante após a reserva. O aplicativo dispensa integração bancária e a realização do sorteio fica com a organização. Confira as regras aplicáveis a rifas e sorteios pagos antes de abrir a campanha ao público.
