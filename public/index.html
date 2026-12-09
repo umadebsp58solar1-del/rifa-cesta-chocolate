@@ -3,109 +3,144 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Escolha seus números e participe da rifa de uma cesta de chocolate.">
-  <title>Rifa • Cesta de Chocolate</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+  <meta name="description" content="Escolha seus números no sorteio em prol do Acamps UMA.58 SEDE. Dois prêmios, dois ganhadores.">
+  <meta property="og:title" content="Sorteio em prol do Acamps UMA.58 SEDE">
+  <meta property="og:description" content="Dois bolos, dois ganhadores. Escolha seus números e apoie o Acamps.">
+  <meta property="og:image" content="https://rifa-cesta-chocolate-lake.vercel.app/assets/bolos-acamps.webp">
+  <meta name="theme-color" content="#000059">
+  <title>Sorteio em prol do Acamps UMA.58 SEDE</title>
+  <link rel="preload" href="/assets/montserrat.woff" as="font" type="font/woff" crossorigin>
   <link rel="stylesheet" href="/assets/site.css">
   <script type="module" src="/assets/raffle.js"></script>
 </head>
 <body>
   <header class="top wrap">
-    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">✦</span> Rifa da cesta</a>
-    <a class="top-link" href="#como-funciona">Como funciona</a>
+    <a class="brand-lockup" href="/" aria-label="UMADEB SP, Santana de Parnaíba, Solar 1">
+      <span class="brand-name" aria-hidden="true">UMADEB <span>SP</span></span>
+      <img src="/assets/umadeb-symbols.png" alt="" width="488" height="208">
+      <span class="brand-region" aria-hidden="true">Santana de Parnaíba<br>Solar 1</span>
+    </a>
+    <nav class="site-nav" aria-label="Navegação principal">
+      <a class="top-link" href="#premios">Prêmios</a>
+      <a class="top-link" href="#como-funciona">Como participar</a>
+    </nav>
   </header>
 
-  <main class="wrap">
-    <section class="hero" aria-labelledby="campaign-title">
-      <div class="hero-content">
-        <p class="eyebrow" id="draw-label" hidden></p>
-        <h1 id="campaign-title">Cesta de <em>Chocolate</em></h1>
-        <p class="intro" id="subtitle">Uma cesta recheada de chocolates para dividir, presentear ou aproveitar cada pedaço.</p>
-        <div class="hero-actions">
-          <a class="button primary" href="#numeros">Escolher números <span aria-hidden="true">↓</span></a>
-          <div class="price" id="hero-price" hidden><strong id="unit-price"></strong><span>por número</span></div>
+  <main>
+    <div class="wrap">
+      <section class="hero" aria-labelledby="campaign-title">
+        <div class="hero-content">
+          <p class="eyebrow" id="draw-label">Sorteio · 24/01/2027</p>
+          <h1 id="campaign-title">Sorteio em prol do <strong>Acamps <span class="campaign-group">UMA.58 SEDE</span></strong></h1>
+          <p class="intro" id="subtitle">Dois prêmios, dois ganhadores. Sua participação ajuda a realizar o Acamps.</p>
+          <div class="hero-actions">
+            <a class="button primary" href="#numeros">Escolher meus números <span aria-hidden="true">↓</span></a>
+            <span class="price" id="hero-price" hidden><strong id="unit-price"></strong> por número</span>
+          </div>
+        </div>
+        <figure class="hero-image">
+          <img id="campaign-image" src="/assets/bolos-acamps.webp" alt="Bolo branco de leite Ninho com morangos e bolo Matilda de chocolate" width="1400" height="933" fetchpriority="high">
+          <figcaption id="illustrative-note">Imagem ilustrativa</figcaption>
+        </figure>
+      </section>
+
+      <div class="availability" id="availability" hidden>
+        <span class="availability-caption">Disponibilidade do sorteio</span>
+        <div class="availability-content">
+          <p class="availability-count"><span id="availability-verb">Faltam</span> <strong id="availability-number"></strong> <span id="availability-unit">números</span></p>
+          <div class="availability-track">
+            <progress id="availability-bar" max="1" value="0" aria-label="Números indisponíveis"></progress>
+            <span id="availability-text"></span>
+          </div>
         </div>
       </div>
-      <div class="hero-image">
-        <img id="campaign-image" src="/assets/cesta.webp" alt="Foto ilustrativa de uma cesta de vime cheia de chocolates" width="960" height="640" fetchpriority="high">
+
+      <section class="prizes" id="premios" aria-labelledby="prizes-title">
+        <h2 id="prizes-title">Os dois prêmios</h2>
+        <div class="prize-list">
+          <article class="prize-card">
+            <span class="prize-label">1º prêmio</span>
+            <h3 id="prize-one">Bolo Ninho com geleia de morango</h3>
+          </article>
+          <article class="prize-card">
+            <span class="prize-label">2º prêmio</span>
+            <h3 id="prize-two">Bolo Matilda</h3>
+            <p id="prize-two-note">Aproximadamente 1,8 kg</p>
+          </article>
+        </div>
+      </section>
+    </div>
+
+    <section class="public-numbers" id="numeros" aria-labelledby="numbers-title">
+      <div class="wrap">
+        <div class="section-head">
+          <div>
+            <h2 id="numbers-title">Escolha seus números</h2>
+            <p>Toque nos números livres ou deixe a sorte escolher.</p>
+          </div>
+        </div>
+        <p class="notice" id="load-status" role="status">Carregando disponibilidade…</p>
+        <div class="participation-layout" id="participation" hidden>
+          <div class="panel number-panel">
+            <div class="tools">
+              <button type="button" class="button subtle" data-random="1">+1 aleatório</button>
+              <button type="button" class="button subtle" data-random="5">+5 aleatórios</button>
+              <button type="button" class="text-button" id="clear">Limpar</button>
+            </div>
+            <div class="legend" aria-label="Legenda dos números">
+              <span><i class="dot free"></i>Livre</span>
+              <span><i class="dot selected"></i>Selecionado</span>
+              <span><i class="dot pending"></i>Reservado</span>
+              <span><i class="dot paid"></i>Pago</span>
+            </div>
+            <div class="numbers" id="grid" aria-label="Grade completa de números"></div>
+          </div>
+
+          <aside class="panel checkout" id="sua-reserva">
+            <h3>Sua reserva</h3>
+            <p id="chosen-summary" class="chosen-summary" aria-live="polite">Nenhum número selecionado.</p>
+            <form id="booking-form">
+              <label>Nome completo<input name="name" autocomplete="name" minlength="2" maxlength="100" required></label>
+              <label>WhatsApp<input name="phone" type="tel" autocomplete="tel-national" placeholder="(11) 99999-9999" maxlength="24" required></label>
+              <p class="privacy-note">A organização usa seu nome e WhatsApp para identificar a reserva e entrar em contato sobre o sorteio.</p>
+              <div class="total"><span>Total via Pix</span><strong id="total-price">R$ 0,00</strong></div>
+              <p class="feedback" id="booking-message" role="status" hidden></p>
+              <button class="button primary full" type="submit" id="reserve" disabled>Reservar números</button>
+            </form>
+            <section id="receipt" class="receipt" tabindex="-1" hidden aria-label="Dados do pagamento">
+              <h4 id="receipt-heading">Reserva criada</h4>
+              <p id="receipt-amount"></p>
+              <p id="receipt-deadline"></p>
+              <label>Chave Pix<input id="pix-key" readonly></label>
+              <p id="pix-recipient" hidden></p>
+              <button class="button primary full" id="copy-pix" type="button">Copiar chave Pix</button>
+              <p class="feedback" id="copy-message" role="status" hidden></p>
+              <p id="receipt-code" class="receipt-code"></p>
+              <button id="new-booking" class="text-button" type="button">Fazer outra reserva</button>
+            </section>
+          </aside>
+        </div>
       </div>
     </section>
 
-    <section class="participation" id="numeros" aria-labelledby="numbers-title">
-      <div class="section-head">
-        <div>
-          <h2 id="numbers-title">Escolha seus números</h2>
-          <p>Selecione na grade ou deixe a sorte escolher por você.</p>
-        </div>
-        <div class="availability" id="availability" hidden>
-          <span id="availability-text"></span>
-          <progress id="availability-bar" max="1" value="0" aria-label="Números indisponíveis"></progress>
-        </div>
-      </div>
-      <p class="notice" id="load-status" role="status">Carregando disponibilidade…</p>
-      <div class="participation-layout" id="participation" hidden>
-        <div class="panel number-panel">
-          <div class="tools">
-            <button type="button" class="button subtle" data-random="1">+1 aleatório</button>
-            <button type="button" class="button subtle" data-random="5">+5 aleatórios</button>
-            <button type="button" class="text-button" id="clear">Limpar</button>
-          </div>
-          <div class="legend" aria-label="Legenda dos números">
-            <span><i class="dot free"></i>Livre</span>
-            <span><i class="dot selected"></i>Selecionado</span>
-            <span><i class="dot pending"></i>Reservado</span>
-            <span><i class="dot paid"></i>Pago</span>
-          </div>
-          <div class="grid-controls">
-            <label for="range">Faixa de números</label>
-            <select id="range"></select>
-            <a class="top-link" href="#sua-reserva">Ir para a reserva ↓</a>
-          </div>
-          <div class="numbers" id="grid" aria-label="Números da faixa selecionada"></div>
-        </div>
-
-        <aside class="panel checkout" id="sua-reserva">
-          <h3>Sua reserva</h3>
-          <p id="chosen-summary" class="chosen-summary" aria-live="polite">Nenhum número selecionado.</p>
-          <form id="booking-form">
-            <label>Nome completo<input name="name" autocomplete="name" minlength="2" maxlength="100" required></label>
-            <label>WhatsApp<input name="phone" type="tel" autocomplete="tel-national" placeholder="(11) 99999-9999" maxlength="24" required></label>
-            <p class="privacy-note">A organização usa seu nome e WhatsApp para identificar a reserva e entrar em contato sobre a rifa.</p>
-            <div class="total"><span>Total via Pix</span><strong id="total-price">R$ 0,00</strong></div>
-            <p class="feedback" id="booking-message" role="status" hidden></p>
-            <button class="button primary full" type="submit" id="reserve" disabled>Reservar números</button>
-          </form>
-          <section id="receipt" class="receipt" tabindex="-1" hidden aria-label="Dados do pagamento">
-            <h4 id="receipt-heading">Reserva criada</h4>
-            <p id="receipt-amount"></p>
-            <p id="receipt-deadline"></p>
-            <label>Chave Pix<input id="pix-key" readonly></label>
-            <p id="pix-recipient" hidden></p>
-            <button class="button primary full" id="copy-pix" type="button">Copiar chave Pix</button>
-            <p class="feedback" id="copy-message" role="status" hidden></p>
-            <p id="receipt-code" class="receipt-code"></p>
-            <button id="new-booking" class="text-button" type="button">Fazer outra reserva</button>
-          </section>
-        </aside>
-      </div>
-    </section>
-
-    <section class="how" id="como-funciona" aria-labelledby="how-title">
-      <h2 id="how-title">Como funciona</h2>
+    <section class="wrap how" id="como-funciona" aria-labelledby="how-title">
+      <h2 id="how-title">Como participar</h2>
       <div class="how-grid">
         <div><h3>Escolha seus números</h3><p>Selecione os números livres e informe seu nome e WhatsApp.</p></div>
-        <div><h3>Pague por Pix</h3><p>Use a chave e o valor exibidos após reservar. Confira o prazo antes de pagar.</p></div>
+        <div><h3>Pague por Pix</h3><p>Use a chave e o valor exibidos ao reservar. Confira o prazo antes de pagar.</p></div>
         <div><h3>Aguarde a confirmação</h3><p>A organização confere o pagamento e marca seus números como pagos.</p></div>
       </div>
     </section>
   </main>
 
+  <div class="mobile-reserve" id="mobile-reserve" hidden>
+    <span id="mobile-selection"></span>
+    <a class="button primary" href="#sua-reserva">Ir para a reserva <span aria-hidden="true">↓</span></a>
+  </div>
+
   <footer class="wrap footer">
     <span id="organizer"></span>
     <a id="contact" target="_blank" rel="noopener" hidden>Falar com a organização ↗</a>
-    <span id="illustrative-note">Foto ilustrativa</span>
   </footer>
 </body>
 </html>

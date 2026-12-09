@@ -2,12 +2,12 @@ import { api, date, el, message, money, numberLabel } from './shared.js';
 
 const form = el('booking-form');
 const grid = el('grid');
-const range = el('range');
 const receipt = el('receipt');
 const notices = el('booking-message');
 const randomButtons = [...document.querySelectorAll('[data-random]')];
 const selected = new Set();
-const pageSize = 50;
+const checkout = el('sua-reserva');
+let checkoutVisible = false;
 let campaign;
 let submitting = false;
 let pendingRequest;
@@ -24,27 +24,43 @@ function availableNumbers() {
     .filter(number => !campaign.occupied[number] && !selected.has(number));
 }
 
-function renderRange() {
-  const focusedNumber = document.activeElement?.dataset.number;
-  const start = Number(range.value);
-  const end = Math.min(start + pageSize - 1, campaign.total_numbers);
-  const buttons = document.createDocumentFragment();
-  for (let number = start; number <= end; number++) {
-    const chosen = selected.has(number);
+function renderGrid() {
+  if (grid.childElementCount !== campaign.total_numbers) {
+    const buttons = document.createDocumentFragment();
+    for (let number = 1; number <= campaign.total_numbers; number++) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.number = number;
+      button.textContent = numberLabel(number);
+      button.className = 'number';
+      buttons.append(button);
+    }
+    grid.replaceChildren(buttons);
+  }
+
+  const canSelect = campaign.is_open && !submitting && receipt.hidden;
+  for (const button of grid.children) {
+    const number = Number(button.dataset.number);
     const status = campaign.occupied[number];
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = `number ${chosen ? 'selected' : status ?? 'free'}`;
-    button.dataset.number = number;
-    button.textContent = numberLabel(number);
-    button.disabled = Boolean(status);
+    const chosen = selected.has(number);
+    const style = chosen ? 'selected' : status ?? 'free';
+    button.disabled = Boolean(status) || !canSelect;
+    if (button.dataset.style === style) continue;
+    button.dataset.style = style;
     button.setAttribute('aria-pressed', chosen);
     button.setAttribute('aria-label', `Número ${number}${status ? (status === 'paid' ? ', pago' : ', reservado') : ''}`);
-    buttons.append(button);
   }
-  grid.replaceChildren(buttons);
-  if (focusedNumber) grid.querySelector(`[data-number="${focusedNumber}"]:not(:disabled)`)?.focus({ preventScroll: true });
 }
+
+function renderMobileSelection() {
+  el('mobile-reserve').hidden = !campaign?.is_open || !selected.size || !receipt.hidden || checkoutVisible;
+  el('mobile-selection').textContent = `${selected.size} ${selected.size === 1 ? 'número' : 'números'}`;
+}
+
+new IntersectionObserver(([entry]) => {
+  checkoutVisible = entry.isIntersecting;
+  renderMobileSelection();
+}, { threshold: .15 }).observe(checkout);
 
 function renderSelection() {
   const numbers = selectedNumbers();
@@ -56,51 +72,57 @@ function renderSelection() {
   el('reserve').disabled = !allowed || !numbers.length;
   el('clear').disabled = !allowed || !numbers.length;
   const canAdd = allowed && numbers.length < campaign.max_per_reservation && availableNumbers().length > 0;
+  renderGrid();
+  renderMobileSelection();
   for (const button of randomButtons) button.disabled = !canAdd;
 }
 
 function renderCampaign() {
   const title = el('campaign-title');
   if (title.textContent !== campaign.title) {
-    if (campaign.title === 'Cesta de Chocolate') {
-      const accent = document.createElement('em');
-      accent.textContent = 'Chocolate';
-      title.replaceChildren('Cesta de ', accent);
+    const prefix = 'Sorteio em prol do ';
+    if (campaign.title.startsWith(prefix)) {
+      const emphasis = document.createElement('strong');
+      const name = campaign.title.slice(prefix.length);
+      if (name === 'Acamps UMA.58 SEDE') {
+        const group = document.createElement('span');
+        group.className = 'campaign-group';
+        group.textContent = 'UMA.58 SEDE';
+        emphasis.append('Acamps ', group);
+      } else emphasis.textContent = name;
+      title.replaceChildren(prefix, emphasis);
     } else title.textContent = campaign.title;
   }
+
   const image = el('campaign-image');
-  const source = campaign.has_image ? `/api/raffle?action=image&v=${campaign.revision}` : '/assets/cesta.webp';
+  const source = campaign.has_image ? `/api/raffle?action=image&v=${campaign.revision}` : '/assets/bolos-acamps.webp';
   if (image.getAttribute('src') !== source) image.src = source;
-  image.alt = campaign.has_image ? `Foto do prêmio da rifa ${campaign.title}` : 'Foto ilustrativa de uma cesta de vime cheia de chocolates';
+  image.alt = campaign.has_image ? `Foto dos prêmios de ${campaign.title}` : 'Bolo branco de leite Ninho com morangos e bolo Matilda de chocolate';
   el('illustrative-note').hidden = campaign.has_image;
-  document.title = `Rifa • ${campaign.title}`;
+  document.title = campaign.title;
   el('subtitle').textContent = campaign.subtitle;
   message(el('draw-label'), `Sorteio · ${campaign.draw_label}`);
   el('unit-price').textContent = money(campaign.price_cents);
   el('hero-price').hidden = false;
+  for (const [id, key] of [['prize-one', 'prize_one'], ['prize-two', 'prize_two'], ['prize-two-note', 'prize_two_note']]) {
+    if (typeof campaign[key] === 'string') message(el(id), campaign[key]);
+  }
   el('organizer').textContent = campaign.organizer;
   el('contact').hidden = !campaign.contact_phone;
   if (campaign.contact_phone) el('contact').href = `https://wa.me/${campaign.contact_phone}`;
 
   const used = Object.keys(campaign.occupied).length;
-  el('availability-text').textContent = `${campaign.total_numbers - used} de ${campaign.total_numbers} números livres`;
+  const remaining = campaign.total_numbers - used;
+  el('availability-verb').textContent = remaining === 1 ? 'Falta' : 'Faltam';
+  el('availability-number').textContent = remaining;
+  el('availability-unit').textContent = remaining === 1 ? 'número' : 'números';
+  el('availability-text').textContent = `${used} de ${campaign.total_numbers} números reservados ou pagos`;
   el('availability-bar').max = campaign.total_numbers;
   el('availability-bar').value = used;
   el('availability').hidden = false;
   el('participation').hidden = false;
   form.hidden = !campaign.is_open || !receipt.hidden;
   message(el('load-status'), campaign.is_open ? '' : 'As reservas estão fechadas.');
-
-  if (Number(range.dataset.total) !== campaign.total_numbers) {
-    const previous = Number(range.value);
-    range.replaceChildren();
-    for (let start = 1; start <= campaign.total_numbers; start += pageSize) {
-      range.add(new Option(`${numberLabel(start)}–${Math.min(start + pageSize - 1, campaign.total_numbers)}`, start));
-    }
-    if (previous && previous <= campaign.total_numbers) range.value = String(previous);
-    range.dataset.total = campaign.total_numbers;
-  }
-  renderRange();
   renderSelection();
 }
 
@@ -138,15 +160,12 @@ grid.addEventListener('click', event => {
   message(notices);
   if (selected.has(number)) selected.delete(number);
   else addNumber(number);
-  renderRange();
   renderSelection();
 });
 
-range.addEventListener('change', renderRange);
 el('clear').addEventListener('click', () => {
   message(notices);
   selected.clear();
-  renderRange();
   renderSelection();
 });
 
@@ -160,7 +179,6 @@ for (const button of randomButtons) {
       const position = Math.floor(Math.random() * choices.length);
       addNumber(choices.splice(position, 1)[0]);
     }
-    renderRange();
     renderSelection();
   });
 }
@@ -248,7 +266,7 @@ el('new-booking').addEventListener('click', () => {
   message(notices);
   renderSelection();
   el('numbers-title').scrollIntoView();
-  range.focus({ preventScroll: true });
+  grid.querySelector('button:not(:disabled)')?.focus({ preventScroll: true });
 });
 
 refresh();

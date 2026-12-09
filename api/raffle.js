@@ -56,6 +56,12 @@ function campaignSettings(body) {
   if (settings.max_per_reservation > settings.total_numbers) return null;
   if (body.contact_phone !== null && (typeof body.contact_phone !== 'string' || !/^55\d{10,11}$/.test(body.contact_phone))) return null;
   settings.contact_phone = body.contact_phone;
+  for (const field of ['prize_one', 'prize_two', 'prize_two_note']) {
+    if (!Object.hasOwn(body, field)) continue;
+    const value = typeof body[field] === 'string' ? body[field].trim() : null;
+    if (value === null || value.length > 100 || (!value && field !== 'prize_two_note')) return null;
+    settings[field] = value;
+  }
   if (Object.hasOwn(body, 'image_webp')) {
     const image = body.image_webp;
     if (image !== null) {
@@ -192,7 +198,7 @@ export default async function handler(req, res) {
       const image = await rpc('raffle_image');
       if (!image) {
         res.statusCode = 302;
-        res.setHeader('Location', '/assets/cesta.webp');
+        res.setHeader('Location', '/assets/bolos-acamps.webp');
         return res.end();
       }
       res.setHeader('Content-Type', 'image/webp');

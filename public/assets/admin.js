@@ -193,7 +193,7 @@ function settingsView(active) {
 function fillSettings(campaign) {
   campaignSettings = campaign;
   settingsForm.reset();
-  for (const key of ['title', 'subtitle', 'organizer', 'draw_label', 'contact_phone', 'pix_key',
+  for (const key of ['title', 'subtitle', 'prize_one', 'prize_two', 'prize_two_note', 'organizer', 'draw_label', 'contact_phone', 'pix_key',
     'pix_recipient', 'total_numbers', 'max_per_reservation', 'hold_minutes']) {
     fields.namedItem(key).value = campaign[key] ?? '';
   }
@@ -201,7 +201,7 @@ function fillSettings(campaign) {
   fields.namedItem('is_open').checked = campaign.is_open;
   fields.namedItem('total_numbers').readOnly = campaign.total_locked;
   el('total-help').textContent = campaign.total_locked ? 'A campanha já recebeu reservas. O total está fixo.' : '';
-  el('settings-image').src = campaign.has_image ? `/api/raffle?action=image&v=${campaign.revision}` : '/assets/cesta.webp';
+  el('settings-image').src = campaign.has_image ? `/api/raffle?action=image&v=${campaign.revision}` : '/assets/bolos-acamps.webp';
   el('reset-photo-label').hidden = !campaign.has_image;
   settingsReload.hidden = true;
   settingsForm.hidden = false;
@@ -269,6 +269,7 @@ settingsForm.addEventListener('submit', async event => {
 
   const payload = {
     title: data.get('title'), subtitle: data.get('subtitle'), organizer: data.get('organizer'),
+    prize_one: data.get('prize_one'), prize_two: data.get('prize_two'), prize_two_note: data.get('prize_two_note'),
     draw_label: data.get('draw_label'), contact_phone: contact || null, price_cents: Math.round(Number(data.get('price')) * 100),
     total_numbers: Number(data.get('total_numbers')), max_per_reservation: Number(data.get('max_per_reservation')),
     hold_minutes: Number(data.get('hold_minutes')), pix_key: data.get('pix_key'), pix_recipient: data.get('pix_recipient'),
