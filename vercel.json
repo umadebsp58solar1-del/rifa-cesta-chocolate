@@ -2,6 +2,14 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "outputDirectory": "public",
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "rifa-cesta-chocolate-lake.vercel.app" }],
+      "destination": "https://rifa-bolo.vercel.app/:path*",
+      "permanent": false
+    }
+  ],
   "rewrites": [{ "source": "/admin", "destination": "/admin.html" }],
   "headers": [
     {
