@@ -41,7 +41,7 @@ O total de números fica fixo após a primeira reserva da campanha. Alterações
 Na conta InfinitePay, habilite **Checkout Integrado** e gere uma chave para a API do checkout. Configure na Vercel, em **Production**:
 
 - `INFINITEPAY_HANDLE` com a InfiniteTag da conta, sem o `$`.
-- `INFINITEPAY_API_KEY` como variável do tipo Secret. Essa chave permite que a cobrança expire junto com a reserva.
+- `INFINITEPAY_API_KEY` como variável do tipo Secret. Essa chave permite que a cobrança expire junto com a reserva. Se a chave já estiver salva como `Rifa_bolo`, esse nome também funciona.
 - `INFINITEPAY_SITE_URL` com a origem HTTPS pública da campanha.
 
 Faça um novo deploy. Com as três variáveis presentes, cada nova reserva gera um link de pagamento com valor, prazo e um único pagamento por link. A InfinitePay oferece Pix e cartão. O site confere cada notificação na API da InfinitePay antes de confirmar a reserva. Reservas de Pix direto continuam no fluxo manual. A lista **Pagamentos em revisão** destaca divergências ou números já atribuídos a outra reserva. Trate esses casos na conta InfinitePay e com o participante.
