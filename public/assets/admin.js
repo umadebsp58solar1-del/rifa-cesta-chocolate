@@ -75,14 +75,17 @@ function makeCard(reservation) {
   if (reservation.cancelled_at) tracking.append(element('small', `Liberado: ${date(reservation.cancelled_at)}`));
 
   const actions = element('div', '', 'reservation-actions');
-  if (!checkout && (status === 'pending' || status === 'expired')) {
-    const confirm = element('button', 'Confirmar Pix', 'button primary');
-    const cancel = element('button', 'Liberar', 'button subtle');
-    confirm.type = cancel.type = 'button';
+  if (status === 'pending' || status === 'expired') {
+    const confirm = element('button', checkout ? 'Confirmar pagamento' : 'Confirmar Pix', 'button primary');
+    confirm.type = 'button';
     confirm.addEventListener('click', () => update(reservation, 'confirm'));
-    cancel.addEventListener('click', () => update(reservation, 'cancel'));
     actions.append(confirm);
-    if (status === 'pending') actions.append(cancel);
+    if (!checkout && status === 'pending') {
+      const cancel = element('button', 'Liberar', 'button subtle');
+      cancel.type = 'button';
+      cancel.addEventListener('click', () => update(reservation, 'cancel'));
+      actions.append(cancel);
+    }
   }
   card.append(person, payment, tracking, actions);
   return card;

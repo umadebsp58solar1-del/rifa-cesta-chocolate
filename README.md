@@ -44,7 +44,7 @@ Na conta InfinitePay, habilite **Checkout Integrado** e gere uma chave para a AP
 - `INFINITEPAY_API_KEY` como variável do tipo Secret. Essa chave permite que a cobrança expire junto com a reserva. Se a chave já estiver salva como `Rifa_bolo`, esse nome também funciona.
 - `INFINITEPAY_SITE_URL` com a origem HTTPS pública da campanha.
 
-Faça um novo deploy. Com as três variáveis presentes, cada nova reserva gera um link de pagamento com valor, prazo e um único pagamento por link. A InfinitePay oferece Pix e cartão. O site confere cada notificação na API da InfinitePay antes de confirmar a reserva. Reservas de Pix direto continuam no fluxo manual. A lista **Pagamentos em revisão** destaca divergências ou números já atribuídos a outra reserva. Trate esses casos na conta InfinitePay e com o participante.
+Para usar checkout nas novas reservas, configure também `INFINITEPAY_NEW_RESERVATIONS=true` em **Production** e faça um novo deploy. Cada nova reserva gera um link de pagamento com valor, prazo e um único pagamento por link. Sem essa opção, as novas reservas usam Pix direto, e cobranças da InfinitePay já emitidas ainda podem ser conciliadas. O painel permite confirmar manualmente reservas pendentes de ambos os tipos. A InfinitePay oferece Pix e cartão. O site confere cada notificação na API da InfinitePay antes de confirmar a reserva. Reservas de Pix direto continuam no fluxo manual. A lista **Pagamentos em revisão** destaca divergências ou números já atribuídos a outra reserva. Trate esses casos na conta InfinitePay e com o participante.
 
 ## Realize o sorteio
 

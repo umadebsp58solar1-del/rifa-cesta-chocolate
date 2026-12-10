@@ -1,6 +1,7 @@
 import { checkoutConfig, createCheckout, paymentReferences, checkPayment } from '../lib/infinitepay.js';
 
 const COOKIE = 'raffle_admin';
+const checkoutEnabledForNew = process.env.INFINITEPAY_NEW_RESERVATIONS === 'true';
 const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
 const filters = new Set(['pending', 'paid', 'review', 'expired', 'cancelled', 'all']);
 const adminIds = new Set([process.env.ADMIN_USER_ID, ...(process.env.ADMIN_USER_IDS ?? '').split(',')]
@@ -241,7 +242,7 @@ export default async function handler(req, res) {
 
     if (action === 'state' && req.method === 'GET') {
       const current = await rpc('raffle_public_state');
-      return sendResult(res, { ...current, payment_checkout: Boolean(checkoutConfig()) });
+      return sendResult(res, { ...current, payment_checkout: checkoutEnabledForNew && Boolean(checkoutConfig()) });
     }
 
     if (action === 'image' && req.method === 'GET') {
@@ -266,7 +267,7 @@ export default async function handler(req, res) {
       }
       const config = checkoutConfig();
       const booking = await rpc('raffle_reserve', {
-        p_id: id, p_name: name, p_phone: phone, p_numbers: numbers, p_checkout: Boolean(config),
+        p_id: id, p_name: name, p_phone: phone, p_numbers: numbers, p_checkout: checkoutEnabledForNew && Boolean(config),
       });
       return sendResult(res, await checkoutBooking(booking, config), 201);
     }
