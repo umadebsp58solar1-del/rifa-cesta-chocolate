@@ -193,7 +193,7 @@ function settingsView(active) {
 function fillSettings(campaign) {
   campaignSettings = campaign;
   settingsForm.reset();
-  for (const key of ['title', 'subtitle', 'prize_one', 'prize_two', 'prize_two_note', 'organizer', 'draw_label', 'contact_phone', 'pix_key',
+  for (const key of ['title', 'subtitle', 'prize_one', 'prize_two', 'prize_weight', 'organizer', 'draw_label', 'contact_phone', 'pix_key',
     'pix_recipient', 'total_numbers', 'max_per_reservation', 'hold_minutes']) {
     fields.namedItem(key).value = campaign[key] ?? '';
   }
@@ -269,7 +269,7 @@ settingsForm.addEventListener('submit', async event => {
 
   const payload = {
     title: data.get('title'), subtitle: data.get('subtitle'), organizer: data.get('organizer'),
-    prize_one: data.get('prize_one'), prize_two: data.get('prize_two'), prize_two_note: data.get('prize_two_note'),
+    prize_one: data.get('prize_one'), prize_two: data.get('prize_two'), prize_weight: data.get('prize_weight'),
     draw_label: data.get('draw_label'), contact_phone: contact || null, price_cents: Math.round(Number(data.get('price')) * 100),
     total_numbers: Number(data.get('total_numbers')), max_per_reservation: Number(data.get('max_per_reservation')),
     hold_minutes: Number(data.get('hold_minutes')), pix_key: data.get('pix_key'), pix_recipient: data.get('pix_recipient'),

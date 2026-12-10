@@ -21,7 +21,8 @@ alter table public.raffle_settings
   add column if not exists revision integer not null default 0,
   add column if not exists prize_one text not null default 'Bolo Ninho com geleia de morango',
   add column if not exists prize_two text not null default 'Bolo Matilda',
-  add column if not exists prize_two_note text not null default 'Aproximadamente 1,8 kg';
+  add column if not exists prize_two_note text not null default 'Aproximadamente 1,8 kg',
+  add column if not exists prize_weight text not null default 'Aproximadamente 1,8 kg';
 
 insert into public.raffle_settings
   (title, subtitle, price_cents, total_numbers, max_per_reservation, hold_minutes, organizer, draw_label)
@@ -69,6 +70,7 @@ as $$
   select jsonb_build_object(
     'title', s.title, 'subtitle', s.subtitle, 'price_cents', s.price_cents,
     'prize_one', s.prize_one, 'prize_two', s.prize_two, 'prize_two_note', s.prize_two_note,
+    'prize_weight', s.prize_weight,
     'total_numbers', s.total_numbers, 'max_per_reservation', s.max_per_reservation,
     'hold_minutes', s.hold_minutes, 'organizer', s.organizer, 'draw_label', s.draw_label,
     'contact_phone', s.contact_phone, 'is_open', s.is_open,
@@ -256,6 +258,7 @@ begin
   update public.raffle_settings set
     title = changes.title, subtitle = changes.subtitle, organizer = changes.organizer,
     prize_one = changes.prize_one, prize_two = changes.prize_two, prize_two_note = changes.prize_two_note,
+    prize_weight = changes.prize_weight,
     draw_label = changes.draw_label, contact_phone = changes.contact_phone,
     price_cents = changes.price_cents, total_numbers = changes.total_numbers,
     max_per_reservation = changes.max_per_reservation, hold_minutes = changes.hold_minutes,

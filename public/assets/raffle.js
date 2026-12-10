@@ -108,8 +108,11 @@ function renderCampaign() {
   message(el('draw-label'), `Sorteio · ${campaign.draw_label}`);
   el('unit-price').textContent = money(campaign.price_cents);
   el('hero-price').hidden = false;
-  for (const [id, key] of [['prize-one', 'prize_one'], ['prize-two', 'prize_two'], ['prize-two-note', 'prize_two_note']]) {
+  for (const [id, key] of [['prize-one', 'prize_one'], ['prize-two', 'prize_two']]) {
     if (typeof campaign[key] === 'string') message(el(id), campaign[key]);
+  }
+  if (typeof campaign.prize_weight === 'string') {
+    for (const note of document.querySelectorAll('[data-prize-weight]')) message(note, campaign.prize_weight);
   }
   el('organizer').textContent = campaign.organizer;
   el('contact').hidden = !campaign.contact_phone;
