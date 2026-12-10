@@ -18,6 +18,7 @@ const errors = {
   no_pix: [409, 'Informe a chave Pix antes de abrir as reservas.'],
   total_locked: [409, 'O total de números fica fixo após a primeira reserva.'],
   stale: [409, 'A campanha foi alterada em outra sessão. Recarregue os dados antes de editar.'],
+  draw_insufficient: [409, 'São necessários pelo menos dois participantes com números pagos.'],
   missing: [404, 'Reserva não encontrada.'],
 };
 
@@ -256,6 +257,12 @@ export default async function handler(req, res) {
     if (action === 'logout' && req.method === 'POST') {
       setCookie(res, '', 0);
       return res.status(200).json({ ok: true });
+    }
+
+    if (action === 'draw' && ['GET', 'POST'].includes(req.method)) {
+      if (!await isAdmin(req)) return res.status(401).json({ message: 'Entre para acessar o painel.' });
+      const operation = req.method === 'POST' ? 'raffle_admin_run_draw' : 'raffle_admin_draw_state';
+      return sendResult(res, await rpc(operation));
     }
 
     if (action === 'config' && ['GET', 'POST'].includes(req.method)) {

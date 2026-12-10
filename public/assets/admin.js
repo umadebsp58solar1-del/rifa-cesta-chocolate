@@ -24,7 +24,10 @@ function showLogin() {
   settingsForm.reset();
   settingsForm.hidden = true;
   campaignSettings = undefined;
-  settingsView(false);
+  adminView('reservations');
+  el('draw-results').replaceChildren();
+  el('draw-results').hidden = true;
+  el('draw-stats').hidden = true;
   login.hidden = false;
   page = 0;
 }
@@ -183,11 +186,12 @@ const settingsSubmit = settingsForm.querySelector('button[type="submit"]');
 let campaignSettings;
 let settingsRequest = false;
 
-function settingsView(active) {
-  el('view-reservations').setAttribute('aria-pressed', String(!active));
-  el('view-settings').setAttribute('aria-pressed', String(active));
-  el('reservations-panel').hidden = active;
-  el('settings-panel').hidden = !active;
+function adminView(active) {
+  for (const view of ['reservations', 'settings', 'draw']) {
+    const visible = active === view;
+    el(`view-${view}`).setAttribute('aria-pressed', String(visible));
+    el(`${view}-panel`).hidden = !visible;
+  }
 }
 
 function fillSettings(campaign) {
@@ -305,17 +309,63 @@ settingsForm.addEventListener('submit', async event => {
   }
 });
 
-el('view-settings').addEventListener('click', () => {
-  if (busy || settingsRequest || !el('settings-panel').hidden) return;
-  settingsView(true);
-  loadSettings();
-});
-el('view-reservations').addEventListener('click', () => {
-  if (settingsRequest || busy || el('settings-panel').hidden) return;
-  settingsView(false);
-  reload();
-});
+function changeView(view, loadView) {
+  if (busy || settingsRequest || !el(`${view}-panel`).hidden) return;
+  adminView(view);
+  loadView();
+}
+
+el('view-settings').addEventListener('click', () => changeView('settings', loadSettings));
+el('view-reservations').addEventListener('click', () => changeView('reservations', reload));
+el('view-draw').addEventListener('click', () => changeView('draw', () => refreshDraw()));
 settingsReload.addEventListener('click', loadSettings);
+
+function renderDraw(data) {
+  const complete = data.winners.length > 0;
+  el('draw-paid-count').textContent = data.paid_numbers;
+  el('draw-participant-count').textContent = data.participants;
+  el('draw-stats').hidden = false;
+  const results = el('draw-results');
+  results.replaceChildren(...data.winners.map((winner, index) => {
+    const item = element('li', '', 'draw-winner');
+    item.append(
+      element('p', `${index + 1}º prêmio · ${winner.prize}`, 'draw-prize'),
+      element('h3', winner.name),
+      element('p', `Número ${numberLabel(winner.number)}`, 'draw-number'),
+    );
+    return item;
+  }));
+  results.hidden = !complete;
+  el('draw-run').hidden = complete;
+  el('draw-run').disabled = complete || data.participants < 2;
+  if (complete) message(el('draw-message'), `Sorteio realizado em ${date(data.drawn_at)} (horário de Brasília).`);
+  else message(el('draw-message'), data.participants < 2 ? 'É preciso ter números pagos de pelo menos dois participantes para sortear.' : '');
+}
+
+function refreshDraw(execute = false) {
+  run(async () => {
+    const button = el('draw-run');
+    const refresh = el('draw-refresh');
+    button.disabled = true;
+    refresh.disabled = true;
+    message(el('draw-message'), execute ? 'Sorteando…' : 'Consultando números pagos…');
+    try {
+      const options = execute ? { body: {} } : undefined;
+      renderDraw(await api('draw', options));
+    } catch (error) {
+      if (error.status === 401) throw error;
+      message(el('draw-message'), error.status ? error.message : 'Falha na conexão. Clique em Atualizar para consultar o resultado.');
+    } finally {
+      refresh.disabled = false;
+    }
+  });
+}
+
+el('draw-refresh').addEventListener('click', () => refreshDraw());
+el('draw-run').addEventListener('click', () => {
+  if (busy) return;
+  if (window.confirm('Realizar agora o sorteio oficial dos dois prêmios? O resultado será salvo.')) refreshDraw(true);
+});
 
 const recovery = el('recovery');
 const recoveryForm = el('recovery-form');

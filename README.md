@@ -36,6 +36,10 @@ Guarde as chaves de ambiente na Vercel, fora do Git. O projeto usa Node.js 24.
 
 O total de números fica fixo após a primeira reserva da campanha. Alterações de preço, prazo e Pix valem para novas reservas. A confirmação de pagamentos é manual. Se o prazo expirar, o painel ainda permite confirmar um Pix recebido se os números continuarem disponíveis. Se algum número já tiver sido atribuído, trate o caso com o participante.
 
+## Realize o sorteio
+
+No painel, abra **Sorteador** para conferir quantos números pagos e participantes estão habilitados. Clique em **Sortear dois ganhadores** e confirme. Cada número pago concorre. Para o segundo prêmio, o sorteador exclui os números vinculados ao WhatsApp do primeiro ganhador. O resultado fica salvo no painel com o prêmio, o número, o nome e a data.
+
 ## Adicione outro administrador
 
 Em **Authentication → Users** no Supabase, crie e confirme o novo usuário e copie seu **User UID**. Na Vercel, adicione o UID à variável de produção `ADMIN_USER_IDS`. Separe os UIDs por vírgula se houver várias contas adicionais. Quem estiver em `ADMIN_USER_ID` ou `ADMIN_USER_IDS` tem acesso ao mesmo painel. Faça um novo deploy para aplicar a alteração.

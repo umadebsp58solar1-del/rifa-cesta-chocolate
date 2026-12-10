@@ -397,3 +397,13 @@ input, select { width: 100%; color: var(--ink); background: white; border: 1px s
   .campaign-cta { transition: none; }
   .campaign-cta:hover, .campaign-cta:active { transform: none; }
 }
+
+.draw-stats { display: flex; flex-wrap: wrap; gap: 14px 42px; margin-block: 18px; }
+.draw-stats dt { color: var(--muted); font-size: .8rem; font-weight: 650; }
+.draw-stats dd { margin: 3px 0 0; color: var(--brand); font-size: 1.65rem; font-weight: 820; }
+.draw-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.draw-results { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); gap: 12px; margin: 16px 0 0; padding: 0; list-style: none; }
+.draw-winner { min-width: 0; padding: 17px; overflow-wrap: anywhere; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.draw-prize { margin-bottom: 7px; color: var(--muted); font-size: .8rem; font-weight: 650; }
+.draw-winner h3 { color: var(--brand); }
+.draw-number { margin-top: 6px; color: var(--accent-dark); font-weight: 780; }

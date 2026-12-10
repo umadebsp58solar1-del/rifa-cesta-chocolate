@@ -61,8 +61,9 @@
         <button id="logout" type="button" class="button subtle">Sair</button>
       </div>
       <div class="admin-views" aria-label="Seções da administração">
-        <button id="view-reservations" class="button subtle" type="button" aria-pressed="true">Reservas</button>
-        <button id="view-settings" class="button subtle" type="button" aria-pressed="false">Editar campanha</button>
+        <button id="view-reservations" class="button subtle" type="button" aria-pressed="true" aria-controls="reservations-panel">Reservas</button>
+        <button id="view-settings" class="button subtle" type="button" aria-pressed="false" aria-controls="settings-panel">Editar campanha</button>
+        <button id="view-draw" class="button subtle" type="button" aria-pressed="false" aria-controls="draw-panel">Sorteador</button>
       </div>
       <section class="panel admin-panel" id="reservations-panel" aria-label="Lista de reservas">
         <div class="admin-toolbar">
@@ -119,6 +120,20 @@
           </div>
           <div><button class="button primary" type="submit">Salvar alterações</button></div>
         </form>
+      </section>
+      <section class="panel admin-panel" id="draw-panel" aria-labelledby="draw-title" hidden>
+        <h2 id="draw-title">Sorteador</h2>
+        <p class="settings-intro">Cada número pago tem uma chance. O segundo prêmio é sorteado entre os números dos outros participantes.</p>
+        <dl class="draw-stats" id="draw-stats" hidden>
+          <div><dt>Números pagos</dt><dd id="draw-paid-count"></dd></div>
+          <div><dt>Participantes com números pagos</dt><dd id="draw-participant-count"></dd></div>
+        </dl>
+        <p class="feedback" id="draw-message" role="status" hidden></p>
+        <div class="draw-actions">
+          <button class="button primary" type="button" id="draw-run" disabled>Sortear dois ganhadores</button>
+          <button class="button subtle" type="button" id="draw-refresh">Atualizar</button>
+        </div>
+        <ol class="draw-results" id="draw-results" aria-label="Ganhadores do sorteio" hidden></ol>
       </section>
     </section>
   </main>

@@ -281,4 +281,79 @@ grant execute on function public.raffle_public_state(),
   public.raffle_admin_config(), public.raffle_admin_save(jsonb)
 to service_role;
 
+create table if not exists public.raffle_draw (
+  id boolean primary key default true check (id),
+  drawn_at timestamptz not null,
+  paid_numbers integer not null check (paid_numbers >= 2),
+  participants integer not null check (participants >= 2 and participants <= paid_numbers),
+  winners jsonb not null check (jsonb_typeof(winners) = 'array' and jsonb_array_length(winners) = 2)
+);
+
+alter table public.raffle_draw enable row level security;
+revoke all on public.raffle_draw from public, anon, authenticated;
+grant select, insert on public.raffle_draw to service_role;
+
+create or replace function public.raffle_admin_draw_state() returns jsonb
+language sql stable set search_path = ''
+as $$
+  select coalesce(
+    (select to_jsonb(d) - 'id' from public.raffle_draw d where d.id),
+    (
+      select jsonb_build_object(
+        'drawn_at', null, 'paid_numbers', count(*),
+        'participants', count(distinct r.phone), 'winners', '[]'::jsonb
+      )
+      from public.raffle_numbers n
+      join public.raffle_reservations r on r.id = n.reservation_id
+      join public.raffle_settings s on s.id and n.number <= s.total_numbers
+      where r.status = 'paid'
+    )
+  )
+$$;
+
+create or replace function public.raffle_admin_run_draw() returns jsonb
+language plpgsql set search_path = ''
+as $$
+declare
+  settings public.raffle_settings%rowtype;
+begin
+  -- Use the same lock as reservations and payment confirmation.
+  select * into strict settings from public.raffle_settings where id for update;
+
+  if exists (select 1 from public.raffle_draw where id) then
+    return public.raffle_admin_draw_state();
+  end if;
+
+  with eligible as materialized (
+    select n.number, r.buyer_name, r.phone
+    from public.raffle_numbers n
+    join public.raffle_reservations r on r.id = n.reservation_id
+    where r.status = 'paid' and n.number <= settings.total_numbers
+  ), stats as (
+    select count(*) as paid_numbers, count(distinct phone) as participants from eligible
+  ), first_winner as (
+    select * from eligible order by gen_random_uuid() limit 1
+  ), second_winner as (
+    select e.* from eligible e
+    cross join first_winner f
+    where e.phone <> f.phone
+    order by gen_random_uuid() limit 1
+  )
+  insert into public.raffle_draw (drawn_at, paid_numbers, participants, winners)
+  select clock_timestamp(), stats.paid_numbers, stats.participants, jsonb_build_array(
+    jsonb_build_object('prize', settings.prize_one, 'number', f.number, 'name', f.buyer_name),
+    jsonb_build_object('prize', settings.prize_two, 'number', s.number, 'name', s.buyer_name)
+  )
+  from stats cross join first_winner f cross join second_winner s;
+
+  if not found then return jsonb_build_object('error', 'draw_insufficient'); end if;
+  return public.raffle_admin_draw_state();
+end;
+$$;
+
+revoke all on function public.raffle_admin_draw_state(), public.raffle_admin_run_draw()
+from public, anon, authenticated;
+grant execute on function public.raffle_admin_draw_state(), public.raffle_admin_run_draw()
+to service_role;
+
 commit;
