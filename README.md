@@ -23,7 +23,8 @@ A página pública exibe o prêmio e os números livres, reservados e pagos. Em 
 | `SUPABASE_URL` | URL HTTPS do projeto Supabase, sem barra final |
 | `SUPABASE_PUBLISHABLE_KEY` | Chave Publishable ou chave legada anon |
 | `SUPABASE_SECRET_KEY` | Chave Secret ou chave legada service_role. Se ela já estiver cadastrada como `RIFA_KEY`, esse nome também funciona. |
-| `ADMIN_USER_ID` | Identificador do usuário administrador no Supabase |
+| `ADMIN_USER_ID` | Identificador do administrador principal no Supabase |
+| `ADMIN_USER_IDS` | Opcional. Identificadores dos administradores adicionais, separados por vírgulas |
 
 Guarde as chaves de ambiente na Vercel, fora do Git. O projeto usa Node.js 24.
 
@@ -34,6 +35,10 @@ Guarde as chaves de ambiente na Vercel, fora do Git. O projeto usa Node.js 24.
 3. Confira o resultado na página inicial e compartilhe seu endereço. Para parar de receber reservas, desmarque a opção e salve. As reservas existentes continuam no painel.
 
 O total de números fica fixo após a primeira reserva da campanha. Alterações de preço, prazo e Pix valem para novas reservas. A confirmação de pagamentos é manual. Se o prazo expirar, o painel ainda permite confirmar um Pix recebido se os números continuarem disponíveis. Se algum número já tiver sido atribuído, trate o caso com o participante.
+
+## Adicione outro administrador
+
+Em **Authentication → Users** no Supabase, crie e confirme o novo usuário e copie seu **User UID**. Na Vercel, adicione o UID à variável de produção `ADMIN_USER_IDS`. Separe os UIDs por vírgula se houver várias contas adicionais. Quem estiver em `ADMIN_USER_ID` ou `ADMIN_USER_IDS` tem acesso ao mesmo painel. Faça um novo deploy para aplicar a alteração.
 
 ## Recuperação de senha do administrador
 

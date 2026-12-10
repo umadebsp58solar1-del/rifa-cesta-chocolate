@@ -1,6 +1,13 @@
 const COOKIE = 'raffle_admin';
 const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
 const filters = new Set(['pending', 'paid', 'expired', 'cancelled', 'all']);
+const adminIds = new Set([process.env.ADMIN_USER_ID, ...(process.env.ADMIN_USER_IDS ?? '').split(',')]
+  .map(value => value?.trim().toLowerCase())
+  .filter(value => UUID.test(value ?? '')));
+
+function isAdminId(id) {
+  return typeof id === 'string' && adminIds.has(id.toLowerCase());
+}
 
 const errors = {
   invalid: [400, 'Confira os dados e os números selecionados.'],
@@ -86,7 +93,7 @@ function setCookie(res, token, age) {
 }
 
 async function isAdminToken(token) {
-  if (!token || !process.env.ADMIN_USER_ID) return false;
+  if (!token || !adminIds.size) return false;
   const response = await fetch(`${process.env.SUPABASE_URL}/auth/v1/user`, {
     headers: authHeaders(token),
     signal: AbortSignal.timeout(8000),
@@ -94,7 +101,7 @@ async function isAdminToken(token) {
   if (response.status === 401 || response.status === 403) return false;
   if (!response.ok) throw new Error(`Auth user HTTP ${response.status}`);
   const user = await response.json();
-  return user.id === process.env.ADMIN_USER_ID.toLowerCase();
+  return isAdminId(user.id);
 }
 
 function isAdmin(req) {
@@ -239,7 +246,7 @@ export default async function handler(req, res) {
       }
       if (!response.ok) throw new Error(`Auth token HTTP ${response.status}`);
       const session = await response.json();
-      if (!process.env.ADMIN_USER_ID || session.user?.id !== process.env.ADMIN_USER_ID.toLowerCase()) {
+      if (!isAdminId(session.user?.id)) {
         return res.status(401).json({ message: 'E-mail ou senha inválidos.' });
       }
       setCookie(res, session.access_token, session.expires_in);
