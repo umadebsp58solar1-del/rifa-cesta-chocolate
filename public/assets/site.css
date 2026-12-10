@@ -407,3 +407,15 @@ input, select { width: 100%; color: var(--ink); background: white; border: 1px s
 .draw-prize { margin-bottom: 7px; color: var(--muted); font-size: .8rem; font-weight: 650; }
 .draw-winner h3 { color: var(--brand); }
 .draw-number { margin-top: 6px; color: var(--accent-dark); font-weight: 780; }
+
+.payment-return {
+  margin-block: 20px;
+  padding: 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.payment-return h2 { font-size: 1.25rem; }
+.payment-return p { margin-top: 8px; }
+.payment-return button { margin-top: 12px; }
+.badge.review { background: #fff0d5; color: #754606; }

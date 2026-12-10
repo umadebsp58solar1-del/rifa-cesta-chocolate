@@ -29,6 +29,11 @@
   </header>
 
   <main>
+    <section class="wrap payment-return" id="payment-return" aria-labelledby="payment-return-title" hidden>
+      <h2 id="payment-return-title">Pagamento da reserva</h2>
+      <p id="payment-return-message" role="status"></p>
+      <button class="button subtle" id="payment-return-retry" type="button" hidden>Consultar novamente</button>
+    </section>
     <div class="hero-stage">
       <section class="hero wrap" aria-labelledby="campaign-title">
         <div class="hero-content">
@@ -87,13 +92,13 @@
           </article>
           <article class="how-card" data-reveal>
             <span class="step-icon emoji" aria-hidden="true">📲</span>
-            <h3>Pague por Pix</h3>
-            <p>Ao reservar, você recebe a chave Pix, o valor e o prazo para pagar.</p>
+            <h3 id="how-payment-title">Pague por Pix</h3>
+            <p id="how-payment-text">Ao reservar, você recebe a chave Pix, o valor e o prazo para pagar.</p>
           </article>
           <article class="how-card" data-reveal>
             <span class="step-icon emoji" aria-hidden="true">✅</span>
             <h3>Aguarde a confirmação</h3>
-            <p>A organização confere o Pix e marca seus números como pagos na grade.</p>
+            <p id="how-confirmation">A organização confere o Pix e marca seus números como pagos na grade.</p>
           </article>
         </div>
         <div class="section-action" data-reveal>
@@ -134,7 +139,7 @@
               <label>Nome completo<input name="name" autocomplete="name" minlength="2" maxlength="100" required></label>
               <label>WhatsApp<input name="phone" type="tel" autocomplete="tel-national" placeholder="(11) 99999-9999" maxlength="24" required></label>
               <p class="privacy-note">A organização usa seu nome e WhatsApp para identificar a reserva e entrar em contato sobre o sorteio.</p>
-              <div class="total"><span>Total via Pix</span><strong id="total-price">R$ 0,00</strong></div>
+              <div class="total"><span id="checkout-total-label">Total via Pix</span><strong id="total-price">R$ 0,00</strong></div>
               <p class="feedback" id="booking-message" role="status" hidden></p>
               <button class="button primary full" type="submit" id="reserve" disabled>Reservar números</button>
             </form>
@@ -142,6 +147,7 @@
               <h4 id="receipt-heading">Reserva criada</h4>
               <p id="receipt-amount"></p>
               <p id="receipt-deadline"></p>
+              <a class="button primary full" id="checkout-link" hidden>Ir para pagamento na InfinitePay</a>
               <label>Chave Pix<input id="pix-key" readonly></label>
               <p id="pix-recipient" hidden></p>
               <button class="button primary full" id="copy-pix" type="button">Copiar chave Pix</button>

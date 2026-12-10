@@ -34,7 +34,17 @@ Guarde as chaves de ambiente na Vercel, fora do Git. O projeto usa Node.js 24.
 2. Abra `/admin` e entre com a conta criada no Supabase. Em **Editar campanha**, informe os dados do prêmio, o sorteio, o Pix e o prazo. Para abrir as reservas, marque **Aceitar novas reservas** e clique em **Salvar alterações**.
 3. Confira o resultado na página inicial e compartilhe seu endereço. Para parar de receber reservas, desmarque a opção e salve. As reservas existentes continuam no painel.
 
-O total de números fica fixo após a primeira reserva da campanha. Alterações de preço, prazo e Pix valem para novas reservas. A confirmação de pagamentos é manual. Se o prazo expirar, o painel ainda permite confirmar um Pix recebido se os números continuarem disponíveis. Se algum número já tiver sido atribuído, trate o caso com o participante.
+O total de números fica fixo após a primeira reserva da campanha. Alterações de preço, prazo e Pix valem para novas reservas. No Pix direto, a confirmação é manual. Se o prazo expirar, o painel ainda permite confirmar um Pix direto recebido se os números continuarem disponíveis. Se algum número já tiver sido atribuído, trate o caso com o participante.
+
+## Ative a conciliação com a InfinitePay
+
+Na conta InfinitePay, habilite **Checkout Integrado** e gere uma chave para a API do checkout. Configure na Vercel, em **Production**:
+
+- `INFINITEPAY_HANDLE` com a InfiniteTag da conta, sem o `$`.
+- `INFINITEPAY_API_KEY` como variável do tipo Secret. Essa chave permite que a cobrança expire junto com a reserva.
+- `INFINITEPAY_SITE_URL` com a origem HTTPS pública da campanha.
+
+Faça um novo deploy. Com as três variáveis presentes, cada nova reserva gera um link de pagamento com valor, prazo e um único pagamento por link. A InfinitePay oferece Pix e cartão. O site confere cada notificação na API da InfinitePay antes de confirmar a reserva. Reservas de Pix direto continuam no fluxo manual. A lista **Pagamentos em revisão** destaca divergências ou números já atribuídos a outra reserva. Trate esses casos na conta InfinitePay e com o participante.
 
 ## Realize o sorteio
 
@@ -58,4 +68,4 @@ A recuperação usa o domínio de produção informado pela Vercel. Se a campanh
 
 As mudanças feitas em **Editar campanha** aparecem diretamente na página. A integração de deploy serve para mudanças de código. Alterações no esquema do banco são aplicadas ao Supabase na implantação inicial ou quando uma atualização do aplicativo exigir.
 
-A chave Pix e o valor são exibidos para o participante após a reserva. O aplicativo dispensa integração bancária e a realização do sorteio fica com a organização. Confira as regras aplicáveis a rifas e sorteios pagos antes de abrir a campanha ao público.
+No Pix direto, a chave e o valor são exibidos após a reserva. A realização do sorteio fica com a organização. Confira as regras aplicáveis a rifas e sorteios pagos antes de abrir a campanha ao público.

@@ -47,6 +47,18 @@ alter table public.raffle_reservations
   add column if not exists pix_key text,
   add column if not exists pix_recipient text;
 
+alter table public.raffle_reservations
+  add column if not exists payment_method text not null default 'manual_pix'
+    check (payment_method in ('manual_pix', 'infinitepay')),
+  add column if not exists checkout_url text,
+  add column if not exists checkout_claimed_at timestamptz,
+  add column if not exists checkout_transaction text,
+  add column if not exists payment_review text;
+
+create unique index if not exists raffle_checkout_transaction_idx
+on public.raffle_reservations (checkout_transaction)
+where checkout_transaction is not null;
+
 create table if not exists public.raffle_numbers (
   number integer primary key check (number between 1 and 1000),
   reservation_id uuid not null references public.raffle_reservations (id)
@@ -87,7 +99,7 @@ as $$
 $$;
 
 create or replace function public.raffle_reserve(
-  p_id uuid, p_name text, p_phone text, p_numbers integer[]
+  p_id uuid, p_name text, p_phone text, p_numbers integer[], p_checkout boolean
 ) returns jsonb
 language plpgsql set search_path = ''
 as $$
@@ -121,7 +133,10 @@ begin
     end if;
   else
     if not settings.is_open then return jsonb_build_object('error', 'closed'); end if;
-    if nullif(settings.pix_key, '') is null then return jsonb_build_object('error', 'no_pix'); end if;
+    if not p_checkout and nullif(settings.pix_key, '') is null then return jsonb_build_object('error', 'no_pix'); end if;
+    if p_checkout and settings.price_cents * cardinality(chosen) < 100 then
+      return jsonb_build_object('error', 'checkout_minimum');
+    end if;
     if cardinality(chosen) > settings.max_per_reservation
       or chosen[1] < 1 or chosen[cardinality(chosen)] > settings.total_numbers then
       return jsonb_build_object('error', 'invalid');
@@ -137,10 +152,13 @@ begin
     end if;
 
     insert into public.raffle_reservations
-      (id, buyer_name, phone, numbers, amount_cents, created_at, expires_at, pix_key, pix_recipient)
+      (id, buyer_name, phone, numbers, amount_cents, created_at, expires_at, pix_key, pix_recipient, payment_method)
     values
       (p_id, btrim(p_name), p_phone, chosen, settings.price_cents * cardinality(chosen),
-       current_timepoint, current_timepoint + make_interval(mins => settings.hold_minutes), settings.pix_key, settings.pix_recipient)
+       current_timepoint, current_timepoint + make_interval(mins => settings.hold_minutes),
+       case when not p_checkout then settings.pix_key end,
+       case when not p_checkout then settings.pix_recipient end,
+       case when p_checkout then 'infinitepay' else 'manual_pix' end)
     returning * into booking;
 
     insert into public.raffle_numbers (number, reservation_id)
@@ -151,10 +169,20 @@ begin
   return jsonb_build_object(
     'id', booking.id, 'numbers', booking.numbers, 'amount_cents', booking.amount_cents,
     'expires_at', booking.expires_at, 'status', booking.status,
-    'pix_key', coalesce(booking.pix_key, settings.pix_key),
-    'pix_recipient', coalesce(booking.pix_recipient, case when booking.pix_key is null then settings.pix_recipient end)
+    'payment_method', booking.payment_method, 'checkout_url', booking.checkout_url,
+    'pix_key', case when booking.payment_method = 'manual_pix' then coalesce(booking.pix_key, settings.pix_key) end,
+    'pix_recipient', case when booking.payment_method = 'manual_pix' then
+      coalesce(booking.pix_recipient, case when booking.pix_key is null then settings.pix_recipient end) end
   );
 end;
+$$;
+
+create or replace function public.raffle_reserve(
+  p_id uuid, p_name text, p_phone text, p_numbers integer[]
+) returns jsonb
+language sql set search_path = ''
+as $$
+  select public.raffle_reserve(p_id, p_name, p_phone, p_numbers, false)
 $$;
 
 create or replace function public.raffle_admin_list(p_status text, p_page integer) returns jsonb
@@ -162,7 +190,8 @@ language sql stable set search_path = ''
 as $$
   with matching as (
     select r.*,
-      case when r.status = 'pending' and r.expires_at <= now() then 'expired' else r.status end as effective_status
+      case when r.payment_review is not null then 'review'
+        when r.status = 'pending' and r.expires_at <= now() then 'expired' else r.status end as effective_status
     from public.raffle_reservations r
   ), filtered as (
     select * from matching r where p_status = 'all' or r.effective_status = p_status
@@ -171,7 +200,7 @@ as $$
   )
   select jsonb_build_object(
     'total', (select count(*) from filtered),
-    'reservations', coalesce((select jsonb_agg((to_jsonb(page) - 'pix_key' - 'pix_recipient') order by created_at desc, id desc) from page), '[]'::jsonb)
+    'reservations', coalesce((select jsonb_agg((to_jsonb(page) - 'pix_key' - 'pix_recipient' - 'checkout_url' - 'checkout_claimed_at') order by created_at desc, id desc) from page), '[]'::jsonb)
   )
 $$;
 
@@ -354,6 +383,100 @@ $$;
 revoke all on function public.raffle_admin_draw_state(), public.raffle_admin_run_draw()
 from public, anon, authenticated;
 grant execute on function public.raffle_admin_draw_state(), public.raffle_admin_run_draw()
+to service_role;
+
+create or replace function public.raffle_checkout_claim(p_id uuid) returns jsonb
+language plpgsql set search_path = ''
+as $$
+declare
+  booking public.raffle_reservations%rowtype;
+begin
+  select * into booking from public.raffle_reservations where id = p_id for update;
+  if not found or booking.payment_method <> 'infinitepay' then
+    return jsonb_build_object('error', 'missing');
+  end if;
+  if booking.status <> 'pending' or booking.expires_at <= clock_timestamp() then
+    return jsonb_build_object('error', 'expired');
+  end if;
+  if booking.checkout_url is not null then
+    return jsonb_build_object('url', booking.checkout_url);
+  end if;
+  if booking.checkout_claimed_at > clock_timestamp() - interval '15 seconds' then
+    return jsonb_build_object('error', 'checkout_retry');
+  end if;
+  update public.raffle_reservations set checkout_claimed_at = clock_timestamp() where id = p_id;
+  return jsonb_build_object('claimed', true);
+end;
+$$;
+
+create or replace function public.raffle_checkout_save(p_id uuid, p_url text) returns jsonb
+language sql set search_path = ''
+as $$
+  update public.raffle_reservations
+  set checkout_url = coalesce(checkout_url, p_url)
+  where id = p_id and payment_method = 'infinitepay'
+  returning jsonb_build_object('url', checkout_url)
+$$;
+
+create or replace function public.raffle_checkout_order(p_id uuid) returns jsonb
+language sql stable set search_path = ''
+as $$
+  select jsonb_build_object('amount', amount_cents, 'status', status,
+    'transaction', checkout_transaction, 'review', payment_review)
+  from public.raffle_reservations
+  where id = p_id and payment_method = 'infinitepay'
+$$;
+
+create or replace function public.raffle_checkout_confirm(
+  p_id uuid, p_transaction text, p_amount integer, p_paid_amount integer
+) returns jsonb
+language plpgsql set search_path = ''
+as $$
+declare
+  booking public.raffle_reservations%rowtype;
+  confirmation jsonb;
+  review text;
+begin
+  perform 1 from public.raffle_settings where id for update;
+  select * into booking from public.raffle_reservations where id = p_id;
+  if not found or booking.payment_method <> 'infinitepay' then
+    return jsonb_build_object('error', 'missing');
+  end if;
+  if booking.checkout_transaction = p_transaction then
+    return jsonb_build_object('status', case when booking.payment_review is null then 'paid' else 'review' end);
+  end if;
+  if exists (select 1 from public.raffle_reservations where checkout_transaction = p_transaction and id <> p_id) then
+    return jsonb_build_object('error', 'checkout_conflict');
+  end if;
+  if booking.checkout_transaction is not null then
+    return jsonb_build_object('error', 'checkout_conflict');
+  end if;
+
+  if p_amount is distinct from booking.amount_cents or p_paid_amount is null or p_paid_amount < booking.amount_cents then
+    review := 'amount_mismatch';
+  elsif booking.status = 'cancelled' then
+    review := 'reservation_cancelled';
+  elsif booking.status <> 'paid' and exists (select 1 from public.raffle_draw where id) then
+    review := 'draw_finished';
+  else
+    confirmation := public.raffle_admin_update(p_id, 'confirm');
+    review := confirmation->>'error';
+  end if;
+
+  update public.raffle_reservations
+  set checkout_transaction = p_transaction, payment_review = review
+  where id = p_id;
+  return jsonb_build_object('status', case when review is null then 'paid' else 'review' end);
+end;
+$$;
+
+revoke all on function public.raffle_reserve(uuid, text, text, integer[], boolean),
+  public.raffle_checkout_claim(uuid), public.raffle_checkout_save(uuid, text),
+  public.raffle_checkout_order(uuid), public.raffle_checkout_confirm(uuid, text, integer, integer)
+from public, anon, authenticated;
+grant execute on function public.raffle_reserve(uuid, text, text, integer[], boolean),
+  public.raffle_checkout_claim(uuid), public.raffle_checkout_save(uuid, text),
+  public.raffle_checkout_order(uuid), public.raffle_checkout_confirm(uuid, text, integer, integer)
 to service_role;
 
 commit;

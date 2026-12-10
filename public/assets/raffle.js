@@ -108,6 +108,14 @@ function renderCampaign() {
   message(el('draw-label'), `Sorteio · ${campaign.draw_label}`);
   el('unit-price').textContent = money(campaign.price_cents);
   el('hero-price').hidden = false;
+  el('how-payment-title').textContent = campaign.payment_checkout ? 'Pague na InfinitePay' : 'Pague por Pix';
+  el('how-payment-text').textContent = campaign.payment_checkout
+    ? 'Ao reservar, abra a cobrança para pagar por Pix ou cartão.'
+    : 'Ao reservar, você recebe a chave Pix, o valor e o prazo para pagar.';
+  el('how-confirmation').textContent = campaign.payment_checkout
+    ? 'Quando a InfinitePay confirma o pagamento, seus números aparecem como pagos na grade.'
+    : 'A organização confere o Pix e marca seus números como pagos na grade.';
+  el('checkout-total-label').textContent = campaign.payment_checkout ? 'Total' : 'Total via Pix';
   for (const [id, key] of [['prize-one', 'prize_one'], ['prize-two', 'prize_two']]) {
     if (typeof campaign[key] === 'string') message(el(id), campaign[key]);
   }
@@ -193,13 +201,15 @@ for (const button of randomButtons) {
 function updateReceipt() {
   const expired = currentReceipt.status !== 'paid' && Date.now() >= Date.parse(currentReceipt.expires_at);
   const paid = currentReceipt.status === 'paid';
+  const automatic = currentReceipt.payment_method === 'infinitepay';
   el('receipt-heading').textContent = paid ? 'Pagamento confirmado' : expired ? 'Prazo da reserva encerrado' : 'Reserva criada';
-  el('receipt-deadline').textContent = paid ? 'A organização confirmou seu Pix.' :
+  el('receipt-deadline').textContent = paid ? 'A reserva está paga.' :
     expired ? 'Se você já pagou, fale com a organização e informe o código abaixo.' :
       `Pague até ${date(currentReceipt.expires_at)} (horário de Brasília).`;
-  el('pix-key').closest('label').hidden = expired || paid;
-  el('copy-pix').hidden = expired || paid;
-  message(el('pix-recipient'), expired || paid || !currentReceipt.pix_recipient ? '' : `Recebedor: ${currentReceipt.pix_recipient}`);
+  el('pix-key').closest('label').hidden = expired || paid || automatic;
+  el('copy-pix').hidden = expired || paid || automatic;
+  el('checkout-link').hidden = expired || paid || !automatic;
+  message(el('pix-recipient'), expired || paid || automatic || !currentReceipt.pix_recipient ? '' : `Recebedor: ${currentReceipt.pix_recipient}`);
   if (expired || paid) {
     clearInterval(receiptTimer);
     message(el('copy-message'));
@@ -211,7 +221,10 @@ function showReceipt(booking) {
   receipt.hidden = false;
   form.hidden = true;
   el('receipt-amount').textContent = `${booking.numbers.map(numberLabel).join(', ')} · ${money(booking.amount_cents)}`;
-  el('pix-key').value = booking.pix_key;
+  el('pix-key').value = booking.pix_key ?? '';
+  const checkoutLink = el('checkout-link');
+  if (booking.checkout_url) checkoutLink.href = booking.checkout_url;
+  else checkoutLink.removeAttribute('href');
   el('receipt-code').textContent = `Código: ${booking.id}`;
   receiptTimer = setInterval(updateReceipt, 5000);
   updateReceipt();
@@ -294,3 +307,39 @@ setInterval(() => {
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && !submitting && !pendingRequest) refresh();
 });
+
+
+const returnParams = new URLSearchParams(location.search);
+const checkoutReturn = Object.fromEntries(['order_nsu', 'transaction_nsu', 'slug'].map(key => [key, returnParams.get(key)]));
+if (returnParams.get('checkout') === 'retorno' || Object.values(checkoutReturn).every(Boolean)) {
+  const retry = el('payment-return-retry');
+  el('payment-return').hidden = false;
+  for (const key of ['checkout', 'order_nsu', 'transaction_nsu', 'slug', 'receipt_url', 'capture_method']) returnParams.delete(key);
+  const search = returnParams.toString();
+  history.replaceState(null, '', location.pathname + (search ? `?${search}` : '') + location.hash);
+
+  const verify = async () => {
+    retry.hidden = true;
+    const status = el('payment-return-message');
+    message(status, 'Consultando o pagamento na InfinitePay…');
+    try {
+      const payment = await api('verify-payment', { body: checkoutReturn });
+      if (payment.status === 'paid') {
+        message(status, 'Pagamento confirmado. Seus números estão pagos na grade.');
+        await refresh();
+      } else if (payment.status === 'review') {
+        message(status, 'Pagamento localizado. A organização precisa conferir sua reserva.');
+      } else {
+        message(status, 'O pagamento ainda está aguardando confirmação da InfinitePay.');
+        retry.hidden = false;
+      }
+    } catch {
+      message(status, 'A confirmação ainda não está disponível. Consulte novamente em instantes.');
+      retry.hidden = false;
+    }
+  };
+  if (Object.values(checkoutReturn).every(Boolean)) {
+    retry.addEventListener('click', verify);
+    verify();
+  } else message(el('payment-return-message'), 'Se o pagamento foi aprovado, seus números serão atualizados na grade.');
+}

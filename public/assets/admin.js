@@ -5,7 +5,7 @@ const loginForm = el('login-form');
 const dashboard = el('dashboard');
 const filter = el('status-filter');
 const feedback = el('dashboard-message');
-const statuses = { pending: 'Aguardando Pix', paid: 'Pago', expired: 'Expirado', cancelled: 'Liberado' };
+const statuses = { pending: 'Aguardando Pix', paid: 'Pago', review: 'Pagamento em revisão', expired: 'Expirado', cancelled: 'Liberado' };
 const pageSize = 30;
 let page = 0;
 let busy = false;
@@ -60,11 +60,22 @@ function makeCard(reservation) {
     element('small', `Reserva: ${date(reservation.created_at)}`),
     element('small', `Prazo: ${date(reservation.expires_at)}`),
   );
+  const checkout = reservation.payment_method === 'infinitepay';
+  if (checkout) tracking.append(element('small', 'Checkout InfinitePay'));
+  if (reservation.payment_review) {
+    const reasons = {
+      amount_mismatch: 'Valor divergente',
+      reservation_cancelled: 'Reserva liberada',
+      draw_finished: 'Sorteio já realizado',
+      reassigned: 'Número atribuído a outra reserva',
+    };
+    tracking.append(element('small', reasons[reservation.payment_review] ?? 'Confira o pagamento na InfinitePay'));
+  }
   if (reservation.paid_at) tracking.append(element('small', `Confirmado: ${date(reservation.paid_at)}`));
   if (reservation.cancelled_at) tracking.append(element('small', `Liberado: ${date(reservation.cancelled_at)}`));
 
   const actions = element('div', '', 'reservation-actions');
-  if (status === 'pending' || status === 'expired') {
+  if (!checkout && (status === 'pending' || status === 'expired')) {
     const confirm = element('button', 'Confirmar Pix', 'button primary');
     const cancel = element('button', 'Liberar', 'button subtle');
     confirm.type = cancel.type = 'button';

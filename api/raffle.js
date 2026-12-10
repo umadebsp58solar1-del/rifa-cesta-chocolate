@@ -1,6 +1,8 @@
+import { checkoutConfig, createCheckout, paymentReferences, checkPayment } from '../lib/infinitepay.js';
+
 const COOKIE = 'raffle_admin';
 const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
-const filters = new Set(['pending', 'paid', 'expired', 'cancelled', 'all']);
+const filters = new Set(['pending', 'paid', 'review', 'expired', 'cancelled', 'all']);
 const adminIds = new Set([process.env.ADMIN_USER_ID, ...(process.env.ADMIN_USER_IDS ?? '').split(',')]
   .map(value => value?.trim().toLowerCase())
   .filter(value => UUID.test(value ?? '')));
@@ -19,6 +21,9 @@ const errors = {
   total_locked: [409, 'O total de números fica fixo após a primeira reserva.'],
   stale: [409, 'A campanha foi alterada em outra sessão. Recarregue os dados antes de editar.'],
   draw_insufficient: [409, 'São necessários pelo menos dois participantes com números pagos.'],
+  checkout_retry: [503, 'A cobrança ainda está sendo preparada. Tente novamente com os mesmos dados em instantes.'],
+  checkout_conflict: [409, 'Este pagamento precisa ser conferido pela organização.'],
+  checkout_minimum: [400, 'O valor mínimo para pagar pelo checkout é R$ 1,00.'],
   missing: [404, 'Reserva não encontrada.'],
 };
 
@@ -186,6 +191,42 @@ async function resetPassword(req, res) {
   return res.status(200).json({ ok: true });
 }
 
+async function checkoutBooking(booking, config) {
+  if (booking.error || booking.payment_method !== 'infinitepay' || booking.status === 'paid' || booking.checkout_url) {
+    return booking;
+  }
+  if (!config) return { error: 'checkout_retry' };
+  const claim = await rpc('raffle_checkout_claim', { p_id: booking.id });
+  if (claim.error) return claim;
+  if (claim.url) return { ...booking, checkout_url: claim.url };
+  const url = await createCheckout(config, booking);
+  const saved = await rpc('raffle_checkout_save', { p_id: booking.id, p_url: url });
+  if (!saved?.url) throw new Error('Checkout URL could not be saved');
+  return { ...booking, checkout_url: saved.url };
+}
+
+async function reconcileCheckout(req, res, isWebhook) {
+  const refs = paymentReferences(req.body, isWebhook);
+  if (!refs || !UUID.test(refs.order_nsu)) return sendResult(res, { error: 'invalid' });
+  const order = await rpc('raffle_checkout_order', { p_id: refs.order_nsu });
+  if (!order) return isWebhook ? res.status(200).json({ ok: true }) : sendResult(res, { error: 'missing' });
+  if (order.transaction === refs.transaction_nsu) {
+    return res.status(200).json({ status: order.review ? 'review' : 'paid' });
+  }
+  const config = checkoutConfig();
+  if (!config) return sendResult(res, { error: 'checkout_retry' });
+  const payment = await checkPayment(config, refs);
+  if (!payment) {
+    return isWebhook ? sendResult(res, { error: 'checkout_retry' }) : res.status(200).json({ status: 'pending' });
+  }
+  return sendResult(res, await rpc('raffle_checkout_confirm', {
+    p_id: refs.order_nsu,
+    p_transaction: refs.transaction_nsu,
+    p_amount: payment.amount,
+    p_paid_amount: payment.paid_amount,
+  }));
+}
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   try {
@@ -199,7 +240,8 @@ export default async function handler(req, res) {
     }
 
     if (action === 'state' && req.method === 'GET') {
-      return sendResult(res, await rpc('raffle_public_state'));
+      const current = await rpc('raffle_public_state');
+      return sendResult(res, { ...current, payment_checkout: Boolean(checkoutConfig()) });
     }
 
     if (action === 'image' && req.method === 'GET') {
@@ -222,8 +264,15 @@ export default async function handler(req, res) {
         numbers.some(number => !Number.isInteger(number) || number < 1 || number > 1000)) {
         return sendResult(res, { error: 'invalid' });
       }
-      const result = await rpc('raffle_reserve', { p_id: id, p_name: name, p_phone: phone, p_numbers: numbers });
-      return sendResult(res, result, 201);
+      const config = checkoutConfig();
+      const booking = await rpc('raffle_reserve', {
+        p_id: id, p_name: name, p_phone: phone, p_numbers: numbers, p_checkout: Boolean(config),
+      });
+      return sendResult(res, await checkoutBooking(booking, config), 201);
+    }
+
+    if (['infinitepay-webhook', 'verify-payment'].includes(action) && req.method === 'POST') {
+      return await reconcileCheckout(req, res, action === 'infinitepay-webhook');
     }
 
     if (action === 'recover' && req.method === 'POST') return await recover(req, res);

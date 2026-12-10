@@ -4,6 +4,6 @@
   "type": "module",
   "engines": { "node": "24.x" },
   "scripts": {
-    "check": "node --check api/raffle.js && node --check public/assets/shared.js && node --check public/assets/raffle.js && node --check public/assets/admin.js"
+    "check": "node --check api/raffle.js && node --check lib/infinitepay.js && node --check public/assets/shared.js && node --check public/assets/raffle.js && node --check public/assets/admin.js"
   }
 }
